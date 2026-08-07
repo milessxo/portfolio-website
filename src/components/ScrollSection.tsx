@@ -21,14 +21,14 @@ export function ScrollSection({ id, index, className = "", side, labelledBy, chi
     offset: ["start end", "end start"],
   });
   const direction = side === "left" ? -1 : 1;
-  const x = useTransform(scrollYProgress, [0, 0.12, 0.76, 0.9, 1], reduced ? [0, 0, 0, 0, 0] : [direction * 130, 0, 0, direction * -150, direction * -150]);
-  const opacity = useTransform(scrollYProgress, [0, 0.09, 0.78, 0.9, 1], reduced ? [1, 1, 1, 1, 1] : [0, 1, 1, 0, 0]);
-  const headingY = useTransform(scrollYProgress, [0, 0.16, 0.76, 0.9], reduced ? [0, 0, 0, 0] : [58, 0, 0, -38]);
-  const sceneX = useTransform(scrollYProgress, [0, 0.16, 0.72, 0.9, 1], reduced ? [0, 0, 0, 0, 0] : [direction * -110, 0, 0, direction * 170, direction * 230]);
-  const sceneY = useTransform(scrollYProgress, [0, 0.72, 0.9, 1], reduced ? [0, 0, 0, 0] : [70, 0, -100, -180]);
-  const sceneScale = useTransform(scrollYProgress, [0, 0.18, 0.74, 0.92, 1], reduced ? [1, 1, 1, 1, 1] : [0.72, 1, 1, 1.3, 1.5]);
-  const sceneRotate = useTransform(scrollYProgress, [0, 0.74, 1], reduced ? [0, 0, 0] : [direction * -8, 0, direction * 16]);
-  const sceneOpacity = useTransform(scrollYProgress, [0, 0.1, 0.8, 0.97, 1], reduced ? [0.5, 0.5, 0.5, 0.5, 0.5] : [0, 0.52, 0.52, 0.12, 0]);
+  const x = useTransform(scrollYProgress, [0, 0.36, 0.46, 0.66, 0.76, 1], reduced ? [0, 0, 0, 0, 0, 0] : [direction * 210, direction * 210, 0, 0, direction * -210, direction * -210]);
+  const opacity = useTransform(scrollYProgress, [0, 0.36, 0.46, 0.66, 0.76, 1], reduced ? [1, 1, 1, 1, 1, 1] : [0, 0, 1, 1, 0, 0]);
+  const headingY = useTransform(scrollYProgress, [0.36, 0.46, 0.66, 0.76], reduced ? [0, 0, 0, 0] : [72, 0, 0, -52]);
+  const sceneX = useTransform(scrollYProgress, [0, 0.18, 0.38, 0.64, 0.82, 1], reduced ? [0, 0, 0, 0, 0, 0] : [direction * -360, direction * -210, 0, 0, direction * 280, direction * 430]);
+  const sceneY = useTransform(scrollYProgress, [0, 0.18, 0.38, 0.64, 0.82, 1], reduced ? [0, 0, 0, 0, 0, 0] : [220, 120, 0, 0, -170, -280]);
+  const sceneScale = useTransform(scrollYProgress, [0, 0.18, 0.38, 0.64, 0.82, 1], reduced ? [1, 1, 1, 1, 1, 1] : [0.42, 0.62, 1, 1, 1.55, 1.9]);
+  const sceneRotate = useTransform(scrollYProgress, [0, 0.38, 0.64, 1], reduced ? [0, 0, 0, 0] : [direction * -22, 0, 0, direction * 24]);
+  const sceneOpacity = useTransform(scrollYProgress, [0, 0.18, 0.38, 0.64, 0.86, 1], reduced ? [0.5, 0.5, 0.5, 0.5, 0.5, 0.5] : [0, 0.2, 0.56, 0.56, 0.18, 0]);
 
   return (
     <section ref={section} id={id} className={`scroll-stage scroll-stage--${side} ${className}`} aria-labelledby={labelledBy}>

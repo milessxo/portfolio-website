@@ -1,21 +1,16 @@
 import { HomeContent } from "@/components/HomeContent";
-import { PixelCharacter } from "@/components/PixelCharacter";
-import { OpeningSequence } from "@/components/OpeningSequence";
+import { ScrollExperience } from "@/components/ScrollExperience";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
-import { AmbientFog } from "@/components/AmbientFog";
+import { PixelThemeSwitch } from "@/components/PixelThemeSwitch";
 
 export default function Home() {
   return (
-    <>
-      <OpeningSequence />
-      <AmbientFog />
-      <SiteHeader />
-      <main id="main-content">
-        <PixelCharacter />
+    <ScrollExperience>
+      <PixelThemeSwitch className="floating-theme-switch" />
+      <main id="main-content" tabIndex={-1}>
         <HomeContent />
       </main>
       <SiteFooter />
-    </>
+    </ScrollExperience>
   );
 }

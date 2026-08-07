@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import Script from "next/script";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
@@ -36,25 +35,36 @@ export const metadata: Metadata = {
   },
   description:
     "Portfolio of Aw Sheng You, a Singapore-based digital designer and developer building thoughtful websites, apps, and interactive experiences.",
+  alternates: { canonical: "/" },
   openGraph: {
     title: "Aw Sheng You - Digital Designer & Developer",
     description: "Designing and developing thoughtful digital experiences.",
     type: "website",
     locale: "en_SG",
   },
+  twitter: {
+    card: "summary_large_image",
+    title: "Aw Sheng You - Digital Designer & Developer",
+    description: "Designing and developing thoughtful digital experiences.",
+  },
 };
 
-const themeScript = `(function(){try{var s=localStorage.getItem('asy-theme');var t=s||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}})()`;
+const themeScript = `(function(){try{var s=localStorage.getItem('asy-theme');var t=s==='light'||s==='dark'?s:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}})()`;
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={poppins.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={poppins.variable}
+      data-theme="light"
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className={poppins.className}>
-        <Script id="theme-init" strategy="beforeInteractive">
-          {themeScript}
-        </Script>
         <a className="skip-link" href="#main-content">
           Skip to main content
         </a>

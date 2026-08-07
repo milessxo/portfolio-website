@@ -4,21 +4,30 @@ export type ProjectMedia = {
   alt: string;
   caption: string;
   placeholder: boolean;
+  width?: number;
+  height?: number;
 };
 
 export type Project = {
   slug: string;
   name: string;
   type: string;
+  year?: string;
   summary: string;
   role: string;
+  audience?: string;
+  problem?: string;
+  process?: string[];
   technologies: string[];
   overview: string;
   features: string[];
+  challenges?: string[];
   outcome: string;
+  reflection?: string;
   media: ProjectMedia[];
   repositoryUrl?: string;
   demoUrl?: string;
+  evidenceReady?: boolean;
 };
 
 export type Skill = { name: string; category: string; glyph: string };
