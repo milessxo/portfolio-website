@@ -10,3 +10,26 @@ export const skills: Skill[] = [
   ["Firebase", "Platform", "FB"], ["Figma", "Design", "FI"],
   ["Adobe Illustrator", "Design", "AI"],
 ].map(([name, category, glyph]) => ({ name, category, glyph }));
+
+export const skillGroups = [
+  {
+    name: "Interface and visual design",
+    intro: "Shape, hierarchy, and visual systems for digital products.",
+    items: ["Figma", "Adobe Illustrator", "HTML", "CSS"],
+  },
+  {
+    name: "Frontend development",
+    intro: "Responsive interfaces that keep the interaction clear and useful.",
+    items: ["JavaScript", "React", "React Native"],
+  },
+  {
+    name: "Backend and data",
+    intro: "The product logic, APIs, and data layers behind the interface.",
+    items: ["Node.js", "Express", "Python", "MySQL", "SQL", "MongoDB", "Mongoose"],
+  },
+  {
+    name: "Platforms and tools",
+    intro: "Practical services that help ideas become working products.",
+    items: ["Firebase"],
+  },
+] as const;
