@@ -25,7 +25,11 @@ export function FogWorldCanvas() {
         powerPreference: "high-performance",
       }}
       shadows={snapshot.coarsePointer ? false : "percentage"}
-      frameloop="demand"
+      frameloop={
+        snapshot.openingMode === "intro" || snapshot.openingMode === "departing"
+          ? "always"
+          : "demand"
+      }
       onCreated={markReady}
     >
       <FogWorld />

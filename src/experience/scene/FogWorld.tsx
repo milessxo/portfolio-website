@@ -25,6 +25,34 @@ const dustPositions = [
   [1.8, 0.55, -0.8],
 ] as const;
 
+function getSceneAvoidanceX(segmentId: string, segmentProgress: number) {
+  const easedProgress = Math.min(1, Math.max(0, segmentProgress / 0.42));
+  const eased = easedProgress * easedProgress * (3 - 2 * easedProgress);
+
+  switch (segmentId) {
+    case "hero-to-about":
+      return -0.4 * eased;
+    case "about-hold":
+      return -0.4;
+    case "about-to-skills":
+      return -0.4 + 1.25 * eased;
+    case "skills-hold":
+      return 0.85;
+    case "skills-to-work":
+      return 0.85 - 1.85 * eased;
+    case "work-discord":
+    case "work-transition":
+    case "work-study-buddy":
+      return -1;
+    case "work-to-contact":
+      return -1 + 1.85 * eased;
+    case "contact-hold":
+      return 0.85;
+    default:
+      return 0;
+  }
+}
+
 function SceneRig() {
   const { runtimeRef, subscribeFrame } = useScrollProgress();
   const { theme } = useTheme();
@@ -41,7 +69,9 @@ function SceneRig() {
   const secondFrameRef = useRef<THREE.Group>(null);
   const threadRef = useRef<THREE.Mesh>(null);
   const stateRef = useRef(createMutableSceneState());
+  const storyStartRef = useRef(createMutableSceneState());
   const targetRef = useRef(new THREE.Vector3());
+  const openingElapsedRef = useRef(0);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const pointerRef = useRef({ x: 0, y: 0 });
   const isDark = theme === "dark";
@@ -69,6 +99,65 @@ function SceneRig() {
   useFrame((_, delta) => {
     const runtime = runtimeRef.current;
     const scene = writeSceneState(runtime.displayProgress, stateRef.current);
+    const storyStart = writeSceneState(0, storyStartRef.current);
+    const isStory = runtime.openingMode === "story";
+    const isLoading = runtime.openingMode === "loading";
+    if (runtime.openingMode === "intro") {
+      openingElapsedRef.current += delta;
+    }
+    if (isLoading) {
+      openingElapsedRef.current = 0;
+    }
+
+    const emergence = THREE.MathUtils.smoothstep(
+      Math.min(1, openingElapsedRef.current / 1.55),
+      0,
+      1,
+    );
+    const moveToLeft = THREE.MathUtils.smoothstep(
+      Math.min(1, Math.max(0, (openingElapsedRef.current - 1.2) / 1.45)),
+      0,
+      1,
+    );
+    const handoff = isStory
+      ? 1
+      : runtime.openingMode === "departing"
+        ? THREE.MathUtils.smoothstep(runtime.departureProgress, 0, 1)
+        : 0;
+
+    if (!isStory) {
+      const openingRootScale = isLoading ? 0 : 0.025 + emergence * 0.46;
+      const openingValues = {
+        rootX: -2.3 * moveToLeft,
+        rootY: 0.06,
+        rootRotationY: 0.2 + emergence * 0.35,
+        rootScale: openingRootScale,
+        cameraX: 0,
+        cameraY: 0.2,
+        cameraZ: 7.2,
+        targetX: 0,
+        targetY: 0.34,
+        targetZ: 0,
+        foundationFold: Math.PI * 0.5,
+        foundationSpread: 0,
+        dualSpread: 0.001,
+        nodeSpread: 0.001,
+        frameAmount: 0.001,
+        projectFocus: 0,
+        gatewayAmount: 0,
+        threadAmount: 0.001,
+      };
+
+      (Object.keys(openingValues) as Array<keyof typeof openingValues>).forEach(
+        (key) => {
+          scene[key] = THREE.MathUtils.lerp(
+            openingValues[key],
+            storyStart[key],
+            handoff,
+          );
+        },
+      );
+    }
     const pointerEnabled =
       runtime.finePointer && !runtime.reducedMotion && !runtime.lowCapability;
     pointerRef.current.x = THREE.MathUtils.damp(
@@ -85,39 +174,62 @@ function SceneRig() {
     );
 
     if (rootRef.current) {
-      const compositionX = size.width < 1024 ? 0 : scene.rootX;
-      rootRef.current.position.set(
-        compositionX + pointerRef.current.x * 0.08,
-        scene.rootY - pointerRef.current.y * 0.05,
-        0,
+      rootRef.current.visible = !isLoading;
+      const sceneAvoidanceX = isStory && size.width >= 1024
+        ? getSceneAvoidanceX(runtime.segmentId, runtime.segmentProgress)
+        : 0;
+      const compositionX = size.width < 1024 ? 0 : scene.rootX + sceneAvoidanceX;
+      const targetRootX = compositionX + pointerRef.current.x * 0.08;
+      const targetRootY = scene.rootY - pointerRef.current.y * 0.05;
+    const storyScaleFactor = size.width >= 1024 ? 0.58 : 1;
+    const targetRootScale =
+      scene.rootScale * THREE.MathUtils.lerp(1, storyScaleFactor, isStory ? 1 : handoff);
+      rootRef.current.position.x = THREE.MathUtils.damp(rootRef.current.position.x, targetRootX, 4.2, delta);
+      rootRef.current.position.y = THREE.MathUtils.damp(rootRef.current.position.y, targetRootY, 4.2, delta);
+      rootRef.current.position.z = THREE.MathUtils.damp(rootRef.current.position.z, 0, 4.2, delta);
+      rootRef.current.rotation.y = THREE.MathUtils.damp(
+        rootRef.current.rotation.y,
+        scene.rootRotationY + pointerRef.current.x * THREE.MathUtils.degToRad(2),
+        3.8,
+        delta,
       );
-      rootRef.current.rotation.y =
-        scene.rootRotationY + pointerRef.current.x * THREE.MathUtils.degToRad(2);
-      rootRef.current.rotation.x =
-        pointerRef.current.y * THREE.MathUtils.degToRad(1.5);
-      rootRef.current.scale.setScalar(scene.rootScale);
+      rootRef.current.rotation.x = THREE.MathUtils.damp(
+        rootRef.current.rotation.x,
+        pointerRef.current.y * THREE.MathUtils.degToRad(1.5),
+        3.8,
+        delta,
+      );
+      rootRef.current.scale.setScalar(
+        THREE.MathUtils.damp(rootRef.current.scale.x, targetRootScale, 4.2, delta),
+      );
     }
 
     if (leftFoundationRef.current && rightFoundationRef.current) {
-      leftFoundationRef.current.position.x = -0.48 - scene.foundationSpread;
-      rightFoundationRef.current.position.x = 0.48 + scene.foundationSpread;
-      leftFoundationRef.current.rotation.z = scene.foundationFold;
-      rightFoundationRef.current.rotation.z = -scene.foundationFold;
+      leftFoundationRef.current.position.x = THREE.MathUtils.damp(leftFoundationRef.current.position.x, -0.48 - scene.foundationSpread, 4.5, delta);
+      rightFoundationRef.current.position.x = THREE.MathUtils.damp(rightFoundationRef.current.position.x, 0.48 + scene.foundationSpread, 4.5, delta);
+      leftFoundationRef.current.rotation.z = THREE.MathUtils.damp(leftFoundationRef.current.rotation.z, scene.foundationFold, 4.5, delta);
+      rightFoundationRef.current.rotation.z = THREE.MathUtils.damp(rightFoundationRef.current.rotation.z, -scene.foundationFold, 4.5, delta);
     }
 
     if (seedRef.current) {
-      seedRef.current.rotation.y = runtime.displayProgress * Math.PI * 1.2;
-      seedRef.current.rotation.x = runtime.displayProgress * Math.PI * 0.35;
+      seedRef.current.rotation.y = THREE.MathUtils.damp(seedRef.current.rotation.y, runtime.displayProgress * Math.PI * 1.2, 3.4, delta);
+      seedRef.current.rotation.x = THREE.MathUtils.damp(seedRef.current.rotation.x, runtime.displayProgress * Math.PI * 0.35, 3.4, delta);
       seedRef.current.scale.setScalar(
-        Math.max(0.45, 0.78 + scene.threadAmount * 0.22 - scene.frameAmount * 0.45),
+        THREE.MathUtils.damp(
+          seedRef.current.scale.x,
+          Math.max(0.45, 0.78 + scene.threadAmount * 0.22 - scene.frameAmount * 0.45),
+          4.2,
+          delta,
+        ),
       );
     }
 
     if (roundFormRef.current && angularFormRef.current) {
-      roundFormRef.current.position.x = -0.28 - scene.dualSpread * 0.58;
-      angularFormRef.current.position.x = 0.28 + scene.dualSpread * 0.58;
-      roundFormRef.current.scale.setScalar(0.25 + scene.dualSpread * 0.75);
-      angularFormRef.current.scale.setScalar(0.25 + scene.dualSpread * 0.75);
+      roundFormRef.current.position.x = THREE.MathUtils.damp(roundFormRef.current.position.x, -0.28 - scene.dualSpread * 0.58, 4.5, delta);
+      angularFormRef.current.position.x = THREE.MathUtils.damp(angularFormRef.current.position.x, 0.28 + scene.dualSpread * 0.58, 4.5, delta);
+      const dualScale = 0.02 + scene.dualSpread * 0.75;
+      roundFormRef.current.scale.setScalar(THREE.MathUtils.damp(roundFormRef.current.scale.x, dualScale, 4.5, delta));
+      angularFormRef.current.scale.setScalar(THREE.MathUtils.damp(angularFormRef.current.scale.x, dualScale, 4.5, delta));
     }
 
     if (nodeInstancesRef.current) {
@@ -129,7 +241,7 @@ function SceneRig() {
           target[2],
         );
         dummy.rotation.set(0, runtime.displayProgress * 2 + index * 0.4, 0);
-        dummy.scale.setScalar(0.04 + scene.nodeSpread * 0.16);
+        dummy.scale.setScalar(isStory ? 0.04 + scene.nodeSpread * 0.16 : scene.nodeSpread * 0.16);
         dummy.updateMatrix();
         nodeInstancesRef.current.setMatrixAt(index, dummy.matrix);
       }
@@ -141,7 +253,7 @@ function SceneRig() {
         const position = dustPositions[index];
         dummy.position.set(position[0], position[1], position[2]);
         dummy.rotation.set(0, runtime.displayProgress * 0.8 + index, 0);
-        dummy.scale.setScalar(0.035 + (index % 2) * 0.018);
+        dummy.scale.setScalar(isStory ? 0.035 + (index % 2) * 0.018 : 0);
         dummy.updateMatrix();
         dustInstancesRef.current.setMatrixAt(index, dummy.matrix);
       }
@@ -151,39 +263,74 @@ function SceneRig() {
     if (firstFrameRef.current && secondFrameRef.current) {
       const frameScale = Math.max(0.001, scene.frameAmount);
       firstFrameRef.current.scale.setScalar(
-        frameScale * (1.08 - scene.projectFocus * 0.16),
+        THREE.MathUtils.damp(firstFrameRef.current.scale.x, frameScale * (1.08 - scene.projectFocus * 0.16), 4.5, delta),
       );
       secondFrameRef.current.scale.setScalar(
-        frameScale * (0.92 + scene.projectFocus * 0.16),
+        THREE.MathUtils.damp(secondFrameRef.current.scale.x, frameScale * (0.92 + scene.projectFocus * 0.16), 4.5, delta),
       );
-      firstFrameRef.current.position.set(
-        -0.74 - scene.gatewayAmount * 0.2,
-        1.03,
-        -scene.projectFocus * 0.22,
-      );
-      secondFrameRef.current.position.set(
-        0.74 + scene.gatewayAmount * 0.2,
-        1.03,
-        -(1 - scene.projectFocus) * 0.22,
-      );
-      firstFrameRef.current.rotation.y = -scene.gatewayAmount * 0.42;
-      secondFrameRef.current.rotation.y = scene.gatewayAmount * 0.42;
+      firstFrameRef.current.position.x = THREE.MathUtils.damp(firstFrameRef.current.position.x, -0.74 - scene.gatewayAmount * 0.2, 4.5, delta);
+      firstFrameRef.current.position.y = THREE.MathUtils.damp(firstFrameRef.current.position.y, 1.03, 4.5, delta);
+      firstFrameRef.current.position.z = THREE.MathUtils.damp(firstFrameRef.current.position.z, -scene.projectFocus * 0.22, 4.5, delta);
+      secondFrameRef.current.position.x = THREE.MathUtils.damp(secondFrameRef.current.position.x, 0.74 + scene.gatewayAmount * 0.2, 4.5, delta);
+      secondFrameRef.current.position.y = THREE.MathUtils.damp(secondFrameRef.current.position.y, 1.03, 4.5, delta);
+      secondFrameRef.current.position.z = THREE.MathUtils.damp(secondFrameRef.current.position.z, -(1 - scene.projectFocus) * 0.22, 4.5, delta);
+      firstFrameRef.current.rotation.y = THREE.MathUtils.damp(firstFrameRef.current.rotation.y, -scene.gatewayAmount * 0.42, 4.5, delta);
+      secondFrameRef.current.rotation.y = THREE.MathUtils.damp(secondFrameRef.current.rotation.y, scene.gatewayAmount * 0.42, 4.5, delta);
     }
 
     if (threadRef.current) {
-      threadRef.current.scale.setScalar(Math.max(0.001, scene.threadAmount));
-      threadRef.current.rotation.z = runtime.displayProgress * Math.PI * 0.65;
+      threadRef.current.scale.setScalar(THREE.MathUtils.damp(threadRef.current.scale.x, Math.max(0.001, scene.threadAmount), 4.5, delta));
+      threadRef.current.rotation.z = THREE.MathUtils.damp(threadRef.current.rotation.z, runtime.displayProgress * Math.PI * 0.65, 3.4, delta);
     }
 
-    camera.position.set(
-      scene.cameraX + pointerRef.current.x * 0.035,
-      scene.cameraY - pointerRef.current.y * 0.025,
-      scene.cameraZ,
+    const cameraDistance = scene.cameraZ;
+    const cameraAzimuth = scene.cameraX;
+    const cameraElevation = scene.cameraY;
+    const cameraTargetX = size.width < 1024 ? 0 : scene.targetX;
+    const desiredCameraX =
+      cameraTargetX +
+      Math.sin(cameraAzimuth) * Math.cos(cameraElevation) * cameraDistance;
+    const desiredCameraY =
+      scene.targetY + Math.sin(cameraElevation) * cameraDistance;
+    const desiredCameraZ =
+      scene.targetZ +
+      Math.cos(cameraAzimuth) * Math.cos(cameraElevation) * cameraDistance;
+
+    camera.position.x = THREE.MathUtils.damp(
+      camera.position.x,
+      desiredCameraX + pointerRef.current.x * 0.035,
+      4.5,
+      delta,
     );
-    targetRef.current.set(
-      size.width < 1024 ? 0 : scene.targetX,
+    camera.position.y = THREE.MathUtils.damp(
+      camera.position.y,
+      desiredCameraY - pointerRef.current.y * 0.025,
+      4.5,
+      delta,
+    );
+    camera.position.z = THREE.MathUtils.damp(
+      camera.position.z,
+      desiredCameraZ,
+      4.5,
+      delta,
+    );
+    targetRef.current.x = THREE.MathUtils.damp(
+      targetRef.current.x,
+      cameraTargetX,
+      4.5,
+      delta,
+    );
+    targetRef.current.y = THREE.MathUtils.damp(
+      targetRef.current.y,
       scene.targetY,
+      4.5,
+      delta,
+    );
+    targetRef.current.z = THREE.MathUtils.damp(
+      targetRef.current.z,
       scene.targetZ,
+      4.5,
+      delta,
     );
     camera.lookAt(targetRef.current);
   });
@@ -223,7 +370,7 @@ function SceneRig() {
         </mesh>
 
         <mesh ref={seedRef} castShadow position={[0, 0.83, 0]}>
-          <dodecahedronGeometry args={[0.48, 0]} />
+          <cylinderGeometry args={[0.48, 0.54, 0.58, 6]} />
           <meshStandardMaterial
             color={palette.highlight}
             roughness={0.58}

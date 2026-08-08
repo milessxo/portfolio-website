@@ -22,6 +22,7 @@ export type ScrollSnapshot = {
   progress: number;
   activeChapter: ChapterName;
   segmentId: StorySegmentId;
+  openingMode: ScrollRuntime["openingMode"];
   sceneReady: boolean;
   sceneFailed: boolean;
   reducedMotion: boolean;
@@ -55,6 +56,8 @@ export type ScrollRuntime = {
   sceneReady: boolean;
   sceneFailed: boolean;
   capabilitiesResolved: boolean;
+  openingMode: "loading" | "intro" | "departing" | "story";
+  departureProgress: number;
 };
 
 const initialPosition = getStoryPosition(0);
@@ -63,6 +66,7 @@ const initialSnapshot: ScrollSnapshot = {
   progress: 0,
   activeChapter: "home",
   segmentId: "intro-to-hero",
+  openingMode: "loading",
   sceneReady: false,
   sceneFailed: false,
   reducedMotion: false,
@@ -95,6 +99,8 @@ const initialRuntime: ScrollRuntime = {
   sceneReady: false,
   sceneFailed: false,
   capabilitiesResolved: false,
+  openingMode: "loading",
+  departureProgress: 0,
 };
 
 type StoryMetrics = {
@@ -108,6 +114,10 @@ type ScrollContextValue = {
   subscribeFrame: (listener: () => void) => () => void;
   setSceneStatus: (ready: boolean, failed?: boolean) => void;
   scrollToProgress: (progress: number, behavior?: ScrollBehavior) => void;
+  setOpeningMode: (
+    mode: ScrollRuntime["openingMode"],
+    departureProgress?: number,
+  ) => void;
 };
 
 const defaultRuntimeRef = {
@@ -120,6 +130,7 @@ const ScrollContext = createContext<ScrollContextValue>({
   subscribeFrame: () => () => undefined,
   setSceneStatus: () => undefined,
   scrollToProgress: () => undefined,
+  setOpeningMode: () => undefined,
 });
 
 function snapshotsMatch(a: ScrollSnapshot, b: ScrollSnapshot) {
@@ -127,6 +138,7 @@ function snapshotsMatch(a: ScrollSnapshot, b: ScrollSnapshot) {
     a.progress === b.progress &&
     a.activeChapter === b.activeChapter &&
     a.segmentId === b.segmentId &&
+    a.openingMode === b.openingMode &&
     a.sceneReady === b.sceneReady &&
     a.sceneFailed === b.sceneFailed &&
     a.reducedMotion === b.reducedMotion &&
@@ -180,6 +192,7 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
       progress: runtime.targetProgress,
       activeChapter: runtime.chapterId,
       segmentId: runtime.segmentId,
+      openingMode: runtime.openingMode,
       sceneReady: runtime.sceneReady,
       sceneFailed: runtime.sceneFailed,
       reducedMotion: runtime.reducedMotion,
@@ -203,6 +216,19 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
       runtimeRef.current.sceneFailed = failed;
       publishSnapshot();
       frameListenersRef.current.forEach((listener) => listener());
+    },
+    [publishSnapshot],
+  );
+
+  const setOpeningMode = useCallback(
+    (mode: ScrollRuntime["openingMode"], departureProgress = 0) => {
+      runtimeRef.current.openingMode = mode;
+      runtimeRef.current.departureProgress = Math.min(
+        1,
+        Math.max(0, departureProgress),
+      );
+      frameListenersRef.current.forEach((listener) => listener());
+      publishSnapshot();
     },
     [publishSnapshot],
   );
@@ -263,6 +289,10 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
         root.dataset.storyChapter = position.chapterId;
         root.dataset.storyProgress = progress.toFixed(4);
       }
+      document.documentElement.dataset.sceneSide =
+        position.chapterId === "about" || position.chapterId === "projects"
+          ? "left"
+          : "right";
     };
 
     const updateStoryProgress = (time: number) => {
@@ -274,8 +304,8 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
       const speed = runtime.reducedMotion
         ? Number.POSITIVE_INFINITY
         : runtime.coarsePointer
-          ? 8
-          : 3.5;
+          ? 6
+          : 2.4;
       const response = runtime.reducedMotion
         ? 1
         : 1 - Math.exp(-speed * delta);
@@ -412,6 +442,7 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
         subscribeFrame,
         setSceneStatus,
         scrollToProgress,
+        setOpeningMode,
       }}
     >
       {children}

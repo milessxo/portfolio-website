@@ -11,19 +11,25 @@ const focusableSelector =
 
 type OpeningPhase = "loading" | "intro";
 
-const MINIMUM_LOADING_TIME = 600;
-const FALLBACK_TIMEOUT = 5000;
+// The landing experience is intentionally split into two authored beats:
+// five seconds of loading, then a six-second scene reveal. The controls take
+// 550ms to fade, so readiness begins at 5.45s and completes at 6s.
+const MINIMUM_LOADING_TIME = 3000;
+const INTRO_SEQUENCE_TIME = 5450;
+const DEPARTURE_DURATION = 900;
 
 export function OpeningSequence() {
-  const { snapshot, setSceneStatus, scrollToProgress } = useScrollProgress();
+  const { snapshot, scrollToProgress, setOpeningMode } = useScrollProgress();
   const [visible, setVisible] = useState(true);
   const [phase, setPhase] = useState<OpeningPhase>("loading");
-  const enterButtonRef = useRef<HTMLButtonElement>(null);
-  const skipButtonRef = useRef<HTMLButtonElement>(null);
+  const [introReady, setIntroReady] = useState(false);
+  const [departing, setDeparting] = useState(false);
+  const openingRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const mountedAtRef = useRef(0);
   const touchStartRef = useRef<number | null>(null);
   const dismissedRef = useRef(false);
+  const departingRef = useRef(false);
+  const departurePixelsRef = useRef(0);
 
   const backgroundElements = useCallback(
     () =>
@@ -60,6 +66,7 @@ export function OpeningSequence() {
   );
 
   const skipIntro = useCallback(() => {
+    setOpeningMode("story");
     dismiss(true);
     window.requestAnimationFrame(() => {
       if (snapshot.desktopStory) {
@@ -68,24 +75,21 @@ export function OpeningSequence() {
         window.scrollTo({ top: 0, left: 0, behavior: "auto" });
       }
     });
-  }, [dismiss, scrollToProgress, snapshot.desktopStory]);
+  }, [dismiss, scrollToProgress, setOpeningMode, snapshot.desktopStory]);
 
   const handOffScroll = useCallback(
     (pixels: number) => {
-      dismiss(false);
-      window.requestAnimationFrame(() => {
-        const distance = snapshot.desktopStory
-          ? pixels
-          : Math.sign(pixels || 1) * 24;
-        window.scrollBy({ top: distance, left: 0, behavior: "auto" });
-      });
+      if (departingRef.current) return;
+      departingRef.current = true;
+      departurePixelsRef.current = pixels;
+      setDeparting(true);
     },
-    [dismiss, snapshot.desktopStory],
+    [],
   );
 
   useEffect(() => {
-    mountedAtRef.current = performance.now();
     previousFocusRef.current = document.activeElement as HTMLElement | null;
+    setOpeningMode("loading");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     const previousOverflow = document.body.style.overflow;
     const background = backgroundElements();
@@ -95,7 +99,7 @@ export function OpeningSequence() {
       element.inert = true;
       element.setAttribute("aria-hidden", "true");
     });
-    window.requestAnimationFrame(() => skipButtonRef.current?.focus());
+    window.requestAnimationFrame(() => openingRef.current?.focus());
 
     return () => {
       document.body.style.overflow = previousOverflow;
@@ -107,33 +111,57 @@ export function OpeningSequence() {
         previousFocusRef.current?.focus();
       }
     };
-  }, [backgroundElements]);
-
-  useEffect(() => {
-    if (!visible || phase !== "loading" || !snapshot.sceneReady) return;
-    const elapsed = performance.now() - mountedAtRef.current;
-    const timer = window.setTimeout(
-      () => setPhase("intro"),
-      Math.max(0, MINIMUM_LOADING_TIME - elapsed),
-    );
-    return () => window.clearTimeout(timer);
-  }, [phase, snapshot.sceneReady, visible]);
+  }, [backgroundElements, setOpeningMode]);
 
   useEffect(() => {
     if (!visible || phase !== "loading") return;
-    const timer = window.setTimeout(() => {
-      setSceneStatus(true, true);
-      setPhase("intro");
-    }, FALLBACK_TIMEOUT);
+    const timer = window.setTimeout(
+      () => setPhase("intro"),
+      snapshot.reducedMotion ? 0 : MINIMUM_LOADING_TIME,
+    );
     return () => window.clearTimeout(timer);
-  }, [phase, setSceneStatus, visible]);
+  }, [phase, snapshot.reducedMotion, visible]);
+
+  useEffect(() => {
+    if (!visible || phase !== "intro") return;
+    setOpeningMode("intro");
+    const timer = window.setTimeout(
+      () => setIntroReady(true),
+      snapshot.reducedMotion ? 0 : INTRO_SEQUENCE_TIME,
+    );
+    return () => window.clearTimeout(timer);
+  }, [phase, setOpeningMode, snapshot.reducedMotion, visible]);
+
+  useEffect(() => {
+    if (!departing || !visible) return;
+
+    const startedAt = performance.now();
+    let frame = 0;
+    const updateDeparture = (time: number) => {
+      const progress = Math.min(1, (time - startedAt) / DEPARTURE_DURATION);
+      setOpeningMode("departing", progress);
+      if (progress < 1) {
+        frame = window.requestAnimationFrame(updateDeparture);
+        return;
+      }
+
+      dismiss(false);
+      setOpeningMode("story");
+      window.requestAnimationFrame(() => {
+        const distance = snapshot.desktopStory
+          ? departurePixelsRef.current
+          : Math.sign(departurePixelsRef.current || 1) * 24;
+        window.scrollBy({ top: distance, left: 0, behavior: "auto" });
+      });
+    };
+
+    frame = window.requestAnimationFrame(updateDeparture);
+    return () => window.cancelAnimationFrame(frame);
+  }, [departing, dismiss, setOpeningMode, snapshot.desktopStory, visible]);
 
   useEffect(() => {
     if (!visible) return;
-    window.requestAnimationFrame(() => {
-      if (phase === "loading") skipButtonRef.current?.focus();
-      else enterButtonRef.current?.focus();
-    });
+    window.requestAnimationFrame(() => openingRef.current?.focus());
   }, [phase, visible]);
 
   useEffect(() => {
@@ -142,10 +170,7 @@ export function OpeningSequence() {
     const handleWheel = (event: WheelEvent) => {
       if (Math.abs(event.deltaY) < 2 && Math.abs(event.deltaX) < 2) return;
       event.preventDefault();
-      if (phase === "loading") {
-        setPhase("intro");
-        return;
-      }
+      if (phase === "loading" || !introReady || departingRef.current) return;
       const direction = event.deltaY < 0 ? -1 : 1;
       const distance = Math.min(
         120,
@@ -159,18 +184,30 @@ export function OpeningSequence() {
     };
 
     const handleTouchMove = (event: TouchEvent) => {
-      if (phase === "loading") return;
+      if (phase === "loading" || !introReady || departingRef.current) {
+        event.preventDefault();
+        return;
+      }
       const startY = touchStartRef.current;
       const currentY = event.touches[0]?.clientY;
       if (startY === null || currentY === undefined) return;
       const delta = startY - currentY;
       if (Math.abs(delta) < 8) return;
       event.preventDefault();
-      handOffScroll(Math.sign(delta) * Math.min(120, Math.max(24, Math.abs(delta))));
+      handOffScroll(
+        Math.sign(delta) * Math.min(120, Math.max(24, Math.abs(delta))),
+      );
     };
 
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" || event.key === "Enter") {
+      if (phase === "loading" || !introReady || departingRef.current) {
+        if (["Escape", "Enter", "ArrowDown", "PageDown", " "].includes(event.key)) {
+          event.preventDefault();
+        }
+        return;
+      }
+
+      if (event.key === "Escape") {
         event.preventDefault();
         skipIntro();
         return;
@@ -184,10 +221,6 @@ export function OpeningSequence() {
       const distance = distances[event.key];
       if (!distance) return;
       event.preventDefault();
-      if (phase === "loading") {
-        setPhase("intro");
-        return;
-      }
       handOffScroll(distance);
     };
 
@@ -201,14 +234,18 @@ export function OpeningSequence() {
       window.removeEventListener("touchmove", handleTouchMove);
       window.removeEventListener("keydown", handleKey);
     };
-  }, [handOffScroll, phase, skipIntro, visible]);
+  }, [handOffScroll, introReady, phase, skipIntro, visible]);
 
   const trapFocus = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Tab") return;
     const focusable = Array.from(
       event.currentTarget.querySelectorAll<HTMLElement>(focusableSelector),
     );
-    if (!focusable.length) return;
+    if (!focusable.length) {
+      event.preventDefault();
+      event.currentTarget.focus();
+      return;
+    }
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) {
@@ -224,80 +261,114 @@ export function OpeningSequence() {
     <AnimatePresence>
       {visible && (
         <motion.div
-          className={`opening opening--${phase}`}
+          ref={openingRef}
+          className={`opening opening--${phase}${departing ? " opening--departing" : ""}`}
           role="dialog"
           aria-modal="true"
+          aria-busy={phase === "loading" || !introReady}
           aria-labelledby="opening-title"
           aria-describedby="opening-description"
+          tabIndex={-1}
           onKeyDown={trapFocus}
           initial={false}
           exit={{ opacity: 0 }}
           transition={{ duration: snapshot.reducedMotion ? 0.08 : 0.24 }}
         >
           <div className="opening-panel">
-            <PixelThemeSwitch className="opening-theme-switch" />
-            {phase === "loading" ? (
-              <div className="opening-loader" role="status" aria-live="polite">
-                <div className="loader-mark" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-                <p className="eyebrow">Preparing the fog world</p>
-                <p id="opening-title" className="loader-title">
-                  Building the first idea.
-                </p>
-                <p id="opening-description" className="loader-copy">
-                  Loading the shared scene and its scroll-controlled story.
-                </p>
-                <div className="loader-track" aria-hidden="true">
-                  <span />
-                </div>
-                <button
-                  ref={skipButtonRef}
-                  className="opening-skip"
-                  type="button"
-                  onClick={() => setPhase("intro")}
+            {phase === "intro" && <div className="opening-object-scene" aria-hidden="true" />}
+            <AnimatePresence mode="wait" initial={false}>
+              {phase === "loading" ? (
+                <motion.div
+                  key="loader"
+                  className="opening-loader"
+                  role="status"
+                  aria-live="polite"
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: snapshot.reducedMotion ? 0.08 : 0.42 }}
                 >
-                  Skip loading
-                </button>
-              </div>
-            ) : (
-              <motion.div
-                className="opening-stage"
-                initial={snapshot.reducedMotion ? false : { opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: snapshot.reducedMotion ? 0.08 : 0.8,
-                  ease: [0.23, 1, 0.32, 1],
-                }}
-              >
-                <p className="eyebrow">Aw Sheng You / Digital portfolio</p>
-                <h1 id="opening-title">
-                  Thoughtful ideas,
-                  <em>made tangible.</em>
-                </h1>
-                <p id="opening-description">
-                  Scroll to unfold one idea into the systems and projects behind my work.
-                </p>
-                <button
-                  ref={enterButtonRef}
-                  className="opening-enter"
-                  type="button"
-                  onClick={skipIntro}
-                >
-                  <span>Enter portfolio</span>
-                  <span aria-hidden="true">↓</span>
-                </button>
-                <p className="opening-hint">
-                  One scroll begins the story / Escape skips
-                </p>
-              </motion.div>
-            )}
-          </div>
-          <div className="opening-scene-label" aria-hidden="true">
-            <span>{snapshot.sceneFailed ? "Static mode" : "Interactive study 01"}</span>
-            <span>Scroll-controlled / reversible</span>
+                  <div className="ball-loader" aria-hidden="true">
+                    <span className="ball-loader__ball" />
+                  </div>
+                  <span id="opening-title" className="sr-only">
+                    Loading portfolio
+                  </span>
+                  <span id="opening-description" className="sr-only">
+                    Preparing the interactive portfolio experience.
+                  </span>
+                </motion.div>
+              ) : (
+                <motion.div key="intro" className="opening-stage">
+                  <div className="opening-composition">
+                    <div className="opening-object-anchor" aria-hidden="true" />
+                    <motion.p
+                      id="opening-title"
+                      className="opening-welcome"
+                      initial={
+                        snapshot.reducedMotion
+                          ? false
+                          : {
+                              opacity: 0,
+                              clipPath: "inset(0 100% 0 0)",
+                              y: 10,
+                            }
+                      }
+                      animate={{
+                        opacity: departing ? 0 : 1,
+                        clipPath: departing
+                          ? "inset(0 100% 0 0)"
+                          : "inset(0 0% 0 0)",
+                        x: departing ? -24 : 0,
+                        y: departing ? 0 : 0,
+                      }}
+                      transition={{
+                        duration: snapshot.reducedMotion
+                          ? 0.08
+                            : departing
+                              ? 0.7
+                              : 1.6,
+                        delay: snapshot.reducedMotion || departing ? 0 : 1.65,
+                        ease: [0.23, 1, 0.32, 1],
+                      }}
+                    >
+                      <span>Welcome.</span> This is where ideas take shape.
+                    </motion.p>
+                  </div>
+                  <span id="opening-description" className="sr-only">
+                    Scroll down when the arrow appears to begin the portfolio story.
+                  </span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {phase === "intro" && introReady && (
+                <>
+                  <motion.div
+                    key="theme-control"
+                    className="opening-theme-control"
+                    initial={snapshot.reducedMotion ? false : { opacity: 0 }}
+                    animate={{ opacity: departing ? 0 : 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: snapshot.reducedMotion ? 0.08 : departing ? 0.35 : 0.55 }}
+                  >
+                    <PixelThemeSwitch />
+                  </motion.div>
+                  <motion.button
+                    key="scroll-cue"
+                    className="opening-scroll-cue"
+                    type="button"
+                    aria-label="Begin the portfolio story"
+                    onClick={() => handOffScroll(window.innerHeight * 0.1)}
+                    initial={snapshot.reducedMotion ? false : { opacity: 0 }}
+                    animate={{ opacity: departing ? 0 : 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: snapshot.reducedMotion ? 0.08 : departing ? 0.35 : 0.55 }}
+                  >
+                    <span aria-hidden="true" />
+                  </motion.button>
+                </>
+              )}
+            </AnimatePresence>
           </div>
         </motion.div>
       )}

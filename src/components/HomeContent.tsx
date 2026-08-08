@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { certifications } from "@/content/certifications";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects";
@@ -35,8 +35,8 @@ const panelTimelines: Record<ChapterName, PanelTimeline> = {
     side: "left",
     enterStart: 0,
     enterEnd: 0,
-    exitStart: pointInSegment("hero-to-about", 0.05),
-    exitEnd: pointInSegment("hero-to-about", 0.38),
+    exitStart: pointInSegment("hero-to-about", 0),
+    exitEnd: pointInSegment("hero-to-about", 0.05),
   },
   about: {
     side: "right",
@@ -101,7 +101,7 @@ function getPanelPresentation(progress: number, chapter: ChapterName) {
   return { opacity: 0, shift: direction * -12 };
 }
 
-function usePanelMotion(chapter: ChapterName) {
+function usePanelMotion(chapter: ChapterName, enabled = true) {
   const sectionRef = useRef<HTMLElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const { snapshot, runtimeRef, subscribeFrame } = useScrollProgress();
@@ -111,7 +111,7 @@ function usePanelMotion(chapter: ChapterName) {
     const surface = surfaceRef.current;
     if (!section || !surface) return;
 
-    if (!snapshot.desktopStory) {
+    if (!enabled || !snapshot.desktopStory) {
       surface.style.removeProperty("opacity");
       surface.style.removeProperty("transform");
       surface.style.removeProperty("visibility");
@@ -122,12 +122,11 @@ function usePanelMotion(chapter: ChapterName) {
     }
 
     const update = () => {
-      const { opacity, shift } = getPanelPresentation(
-        runtimeRef.current.displayProgress,
-        chapter,
-      );
+      const progress = runtimeRef.current.displayProgress;
+      const { opacity, shift } = getPanelPresentation(progress, chapter);
       surface.style.opacity = opacity.toFixed(4);
-      surface.style.transform = `translate3d(${shift.toFixed(3)}%, 0, 0)`;
+      surface.style.transform =
+        `translate3d(${shift.toFixed(3)}%, 0, 0)`;
       surface.style.visibility = opacity <= 0.001 ? "hidden" : "visible";
       surface.style.pointerEvents = opacity >= 0.96 ? "auto" : "none";
       const inactive = opacity < 0.96;
@@ -138,7 +137,7 @@ function usePanelMotion(chapter: ChapterName) {
 
     update();
     return subscribeFrame(update);
-  }, [chapter, runtimeRef, snapshot.desktopStory, subscribeFrame]);
+  }, [chapter, enabled, runtimeRef, snapshot.desktopStory, subscribeFrame]);
 
   return { sectionRef, surfaceRef };
 }
@@ -161,14 +160,16 @@ function StoryPanel({
   chapter,
   id,
   labelledBy,
+  flow = false,
   children,
 }: {
   chapter: ChapterName;
   id: string;
   labelledBy: string;
+  flow?: boolean;
   children: React.ReactNode;
 }) {
-  const { sectionRef, surfaceRef } = usePanelMotion(chapter);
+  const { sectionRef, surfaceRef } = usePanelMotion(chapter, !flow);
   const side = panelTimelines[chapter].side;
 
   return (
@@ -183,33 +184,6 @@ function StoryPanel({
         <div className="story-panel__content">{children}</div>
       </div>
     </section>
-  );
-}
-
-function StoryAction({
-  segment,
-  className,
-  children,
-}: {
-  segment: Parameters<typeof progressAtSegmentPosition>[0];
-  className: string;
-  children: React.ReactNode;
-}) {
-  const { snapshot, scrollToProgress } = useScrollProgress();
-  const handleClick = useCallback(
-    (event: React.MouseEvent<HTMLAnchorElement>) => {
-      if (!snapshot.desktopStory) return;
-      event.preventDefault();
-      scrollToProgress(progressAtSegmentPosition(segment, 0.5), "smooth");
-    },
-    [scrollToProgress, segment, snapshot.desktopStory],
-  );
-
-  const hash = segment.includes("work") ? "#projects" : "#contact";
-  return (
-    <a className={className} href={hash} onClick={handleClick}>
-      {children}
-    </a>
   );
 }
 
@@ -312,33 +286,23 @@ export function HomeContent() {
 
   return (
     <div className={storyClass}>
-      <div className="story-stage">
-        <StoryPanel chapter="home" id="home" labelledBy="hero-title">
-          <p className="eyebrow">Hello, I&apos;m</p>
+      <div className="story-hero-flow">
+        <StoryPanel
+          chapter="home"
+          id="home"
+          labelledBy="hero-title"
+          flow
+        >
           <h1 id="hero-title">
             <span>Aw Sheng</span>
             <span>You.</span>
           </h1>
           <p className="hero-role">{profile.title}</p>
           <p className="hero-tagline">{profile.tagline}</p>
-          <p className="hero-intro">
-            I move between visual systems and working code to make digital
-            products feel clear, useful, and considered.
-          </p>
-          <div className="hero-actions">
-            <StoryAction className="button button--solid" segment="work-discord">
-              View selected work <span aria-hidden="true">↘</span>
-            </StoryAction>
-            <StoryAction className="text-link" segment="contact-hold">
-              Let&apos;s connect <span aria-hidden="true">→</span>
-            </StoryAction>
-          </div>
-          <div className="hero-details" aria-label="Profile highlights">
-            <span>{profile.location}</span>
-            <span>{profile.education}</span>
-          </div>
         </StoryPanel>
+      </div>
 
+      <div className="story-stage">
         <MobileIntermission>Curiosity becomes context.</MobileIntermission>
 
         <StoryPanel chapter="about" id="about" labelledBy="about-title">

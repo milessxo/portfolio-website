@@ -1,15 +1,9 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 async function dismissOpening(page: import("@playwright/test").Page) {
-  const skipLoading = page.getByRole("button", { name: /Skip loading/i });
-  const enter = page.getByRole("button", { name: "Enter portfolio" });
-  if (await skipLoading.isVisible().catch(() => false)) {
-    await skipLoading.click();
-    await expect(page.getByRole("button", { name: "Enter portfolio" })).toBeVisible();
-    await page.getByRole("button", { name: "Enter portfolio" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
-  } else if (await enter.isVisible().catch(() => false)) {
-    await enter.click();
+  const scrollCue = page.getByRole("button", { name: "Begin the portfolio story" });
+  if (await scrollCue.isVisible({ timeout: 15000 }).catch(() => false)) {
+    await scrollCue.click();
     await expect(page.getByRole("dialog")).toBeHidden();
   }
 }
@@ -17,15 +11,26 @@ test("homepage exposes key portfolio content without a navbar", async ({ page })
   await page.goto("/");
   await dismissOpening(page);
   await expect(page.locator(".site-header")).toHaveCount(0);
+  await expect(page.locator("canvas")).toHaveCount(1);
   await expect(page.getByRole("heading", { name: /Aw Sheng You/i })).toBeVisible();
-  await page.getByRole("link", { name: /View selected work/i }).click();
-  await expect(page.getByRole("heading", { name: "Projects with purpose." })).toBeVisible();
+  await expect(page.getByText("Digital Designer & Developer", { exact: true })).toBeVisible();
+  await expect(page.getByText("Designing and developing thoughtful digital experiences.", { exact: true })).toBeVisible();
+  await expect(page.locator(".story-panel--home .hero-actions")).toHaveCount(0);
+  const heroPosition = await page.locator(".story-hero-flow .story-panel").evaluate(
+    (element) => getComputedStyle(element).position,
+  );
+  expect(heroPosition).toBe("relative");
 });
 test("one wheel gesture hands the intro to native story scroll", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: /Skip loading/i })).toBeVisible();
-  await page.getByRole("button", { name: /Skip loading/i }).click();
-  await expect(page.getByRole("heading", { name: "Thoughtful ideas, made tangible." })).toBeVisible();
+  await expect(page.getByRole("status", { name: /Loading portfolio/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Skip loading/i })).toHaveCount(0);
+  await page.mouse.wheel(0, 700);
+  await expect(page.getByRole("status", { name: /Loading portfolio/i })).toBeVisible();
+  await expect(page.getByText("Welcome. This is where ideas take shape.")).toBeVisible({ timeout: 12000 });
+  await expect(page.getByRole("button", { name: "Enter portfolio" })).toHaveCount(0);
+  await expect(page.locator(".opening-object-scene")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Begin the portfolio story" })).toBeVisible({ timeout: 15000 });
   await page.mouse.wheel(0, 700);
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
