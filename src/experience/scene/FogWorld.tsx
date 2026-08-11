@@ -25,38 +25,11 @@ const dustPositions = [
   [1.8, 0.55, -0.8],
 ] as const;
 
-function getSceneAvoidanceX(segmentId: string, segmentProgress: number) {
-  const easedProgress = Math.min(1, Math.max(0, segmentProgress / 0.42));
-  const eased = easedProgress * easedProgress * (3 - 2 * easedProgress);
-
-  switch (segmentId) {
-    case "hero-to-about":
-      return -0.4 * eased;
-    case "about-hold":
-      return -0.4;
-    case "about-to-skills":
-      return -0.4 + 1.25 * eased;
-    case "skills-hold":
-      return 0.85;
-    case "skills-to-work":
-      return 0.85 - 1.85 * eased;
-    case "work-discord":
-    case "work-transition":
-    case "work-study-buddy":
-      return -1;
-    case "work-to-contact":
-      return -1 + 1.85 * eased;
-    case "contact-hold":
-      return 0.85;
-    default:
-      return 0;
-  }
-}
-
 function SceneRig() {
   const { runtimeRef, subscribeFrame } = useScrollProgress();
   const { theme } = useTheme();
   const { camera, invalidate, size } = useThree();
+  const cameraRef = useRef(camera);
   const rootRef = useRef<THREE.Group>(null);
   const leftFoundationRef = useRef<THREE.Mesh>(null);
   const rightFoundationRef = useRef<THREE.Mesh>(null);
@@ -128,7 +101,7 @@ function SceneRig() {
     if (!isStory) {
       const openingRootScale = isLoading ? 0 : 0.025 + emergence * 0.46;
       const openingValues = {
-        rootX: -2.3 * moveToLeft,
+        rootX: -3.5 * moveToLeft,
         rootY: 0.06,
         rootRotationY: 0.2 + emergence * 0.35,
         rootScale: openingRootScale,
@@ -175,15 +148,18 @@ function SceneRig() {
 
     if (rootRef.current) {
       rootRef.current.visible = !isLoading;
-      const sceneAvoidanceX = isStory && size.width >= 1024
-        ? getSceneAvoidanceX(runtime.segmentId, runtime.segmentProgress)
-        : 0;
-      const compositionX = size.width < 1024 ? 0 : scene.rootX + sceneAvoidanceX;
+      const compositionX = size.width < 1024
+        ? 0
+        : THREE.MathUtils.clamp(
+            scene.rootX,
+            isStory ? -2.9 : -2.05,
+            1.8,
+          );
       const targetRootX = compositionX + pointerRef.current.x * 0.08;
-      const targetRootY = scene.rootY - pointerRef.current.y * 0.05;
-    const storyScaleFactor = size.width >= 1024 ? 0.58 : 1;
-    const targetRootScale =
-      scene.rootScale * THREE.MathUtils.lerp(1, storyScaleFactor, isStory ? 1 : handoff);
+      const targetRootY = THREE.MathUtils.clamp(scene.rootY, -0.75, 1) - pointerRef.current.y * 0.05;
+      const storyScaleFactor = size.width >= 1024 ? 0.58 : 1;
+      const targetRootScale =
+        scene.rootScale * THREE.MathUtils.lerp(1, storyScaleFactor, isStory ? 1 : handoff);
       rootRef.current.position.x = THREE.MathUtils.damp(rootRef.current.position.x, targetRootX, 4.2, delta);
       rootRef.current.position.y = THREE.MathUtils.damp(rootRef.current.position.y, targetRootY, 4.2, delta);
       rootRef.current.position.z = THREE.MathUtils.damp(rootRef.current.position.z, 0, 4.2, delta);
@@ -296,20 +272,20 @@ function SceneRig() {
       scene.targetZ +
       Math.cos(cameraAzimuth) * Math.cos(cameraElevation) * cameraDistance;
 
-    camera.position.x = THREE.MathUtils.damp(
-      camera.position.x,
+    cameraRef.current.position.x = THREE.MathUtils.damp(
+      cameraRef.current.position.x,
       desiredCameraX + pointerRef.current.x * 0.035,
       4.5,
       delta,
     );
-    camera.position.y = THREE.MathUtils.damp(
-      camera.position.y,
+    cameraRef.current.position.y = THREE.MathUtils.damp(
+      cameraRef.current.position.y,
       desiredCameraY - pointerRef.current.y * 0.025,
       4.5,
       delta,
     );
-    camera.position.z = THREE.MathUtils.damp(
-      camera.position.z,
+    cameraRef.current.position.z = THREE.MathUtils.damp(
+      cameraRef.current.position.z,
       desiredCameraZ,
       4.5,
       delta,
@@ -332,7 +308,7 @@ function SceneRig() {
       4.5,
       delta,
     );
-    camera.lookAt(targetRef.current);
+    cameraRef.current.lookAt(targetRef.current);
   });
 
   return (
@@ -345,8 +321,8 @@ function SceneRig() {
         position={[3, 5, 4]}
         intensity={isDark ? 2.1 : 2.35}
         color={palette.highlight}
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={512}
+        shadow-mapSize-height={512}
       />
       <directionalLight
         position={[-3, 2, -2]}

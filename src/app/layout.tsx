@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { JsonLd } from "@/components/JsonLd";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { absoluteUrl, siteUrl } from "@/lib/site";
+import { profile } from "@/content/profile";
 import "./globals.css";
 
 const poppins = localFont({
@@ -25,10 +28,20 @@ const poppins = localFont({
   display: "swap",
 });
 
+const cooperBlack = localFont({
+  src: [
+    {
+      path: "../../public/fonts/CooperBlack.ttf",
+      weight: "400",
+      style: "normal",
+    },
+  ],
+  variable: "--font-cooper-black",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
-  ),
+  metadataBase: new URL(siteUrl),
   title: {
     default: "Aw Sheng You - Digital Designer & Developer",
     template: "%s | Aw Sheng You",
@@ -41,11 +54,37 @@ export const metadata: Metadata = {
     description: "Designing and developing thoughtful digital experiences.",
     type: "website",
     locale: "en_SG",
+    images: [
+      {
+        url: absoluteUrl("/opengraph-image"),
+        width: 1200,
+        height: 630,
+        alt: "Aw Sheng You - Digital Designer and Developer",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Aw Sheng You - Digital Designer & Developer",
     description: "Designing and developing thoughtful digital experiences.",
+    images: [absoluteUrl("/opengraph-image")],
+  },
+};
+
+const personStructuredData = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "@id": `${siteUrl}/#person`,
+  name: profile.name,
+  url: siteUrl,
+  image: absoluteUrl("/opengraph-image"),
+  jobTitle: profile.title,
+  description: profile.tagline,
+  email: `mailto:${profile.email}`,
+  sameAs: [profile.linkedin],
+  address: {
+    "@type": "PostalAddress",
+    addressCountry: "SG",
   },
 };
 
@@ -57,14 +96,16 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={poppins.variable}
+      className={`${poppins.variable} ${cooperBlack.variable}`}
       data-theme="light"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className={poppins.className}>
+        <JsonLd data={personStructuredData} />
         <a className="skip-link" href="#main-content">
           Skip to main content
         </a>

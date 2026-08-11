@@ -10,7 +10,9 @@ export type StorySegmentId =
   | "skills-to-work"
   | "work-discord"
   | "work-transition"
-  | "work-study-buddy"
+  | "work-rp-oss-job-board"
+  | "work-transition-two"
+  | "work-re-pause"
   | "work-to-contact"
   | "contact-hold";
 
@@ -35,8 +37,10 @@ const definitions: readonly StorySegmentDefinition[] = [
   { id: "skills-hold", heightVh: 150, chapter: "skills", label: "Toolkit" },
   { id: "skills-to-work", heightVh: 160, chapter: "projects", label: "From systems to evidence" },
   { id: "work-discord", heightVh: 140, chapter: "projects", label: "Discord Bot project" },
-  { id: "work-transition", heightVh: 100, chapter: "projects", label: "Changing project focus" },
-  { id: "work-study-buddy", heightVh: 140, chapter: "projects", label: "Study Buddy project" },
+  { id: "work-transition", heightVh: 125, chapter: "projects", label: "Changing project focus" },
+  { id: "work-rp-oss-job-board", heightVh: 140, chapter: "projects", label: "RP OSS Job Board project" },
+  { id: "work-transition-two", heightVh: 125, chapter: "projects", label: "Changing project focus again" },
+  { id: "work-re-pause", heightVh: 140, chapter: "projects", label: "Re:Pause design project" },
   { id: "work-to-contact", heightVh: 180, chapter: "contact", label: "From evidence to conversation" },
   { id: "contact-hold", heightVh: 120, chapter: "contact", label: "Contact" },
 ] as const;
@@ -81,6 +85,19 @@ export const CHAPTER_RANGES = Object.fromEntries(
     ];
   }),
 ) as Record<ChapterName, { start: number; end: number }>;
+
+/**
+ * Stable landing points for the floating navigation. These are deliberately
+ * inside the readable part of each chapter rather than at the start of a
+ * transition, where the incoming panel may still be hidden.
+ */
+export const CHAPTER_DESTINATIONS: Record<ChapterName, number> = {
+  home: progressAtSegmentPosition("intro-to-hero", 1),
+  about: progressAtSegmentPosition("about-hold", 0.2),
+  skills: progressAtSegmentPosition("skills-hold", 0.2),
+  projects: progressAtSegmentPosition("work-discord", 0.2),
+  contact: progressAtSegmentPosition("contact-hold", 0.2),
+};
 
 export function clamp01(value: number) {
   return Math.min(1, Math.max(0, value));

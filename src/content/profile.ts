@@ -4,7 +4,7 @@ export const profile = {
   tagline: "Designing and developing thoughtful digital experiences.",
   email: "awshengyou@gmail.com",
   linkedin: "https://www.linkedin.com/in/awshengyou",
-  resumeUrl: "",
+  resumeUrl: "/documents/aw-sheng-you-resume.pdf",
   location: "Singapore",
   education: "Year 3 Diploma in Digital Design & Development at Republic Polytechnic",
   availability:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { certifications } from "@/content/certifications";
-import { projects } from "@/content/projects";
+import { projects, publishedProjects } from "@/content/projects";
 import { skills } from "@/content/skills";
 import {
   STORY_HEIGHT_VH,
@@ -10,10 +10,13 @@ import {
 } from "@/experience/storyConfig";
 
 describe("portfolio content", () => {
-  it("contains both routable projects", () => {
+  it("keeps draft projects out of the published project collection", () => {
     expect(projects.map((project) => project.slug)).toEqual([
       "discord-bot",
       "study-buddy",
+    ]);
+    expect(publishedProjects.map((project) => project.slug)).toEqual([
+      "discord-bot",
     ]);
   });
 
@@ -22,12 +25,19 @@ describe("portfolio content", () => {
     expect(skills).toHaveLength(15);
   });
 
-  it("keeps unavailable evidence honest", () => {
-    expect(
-      projects.every((project) =>
-        project.media.some((media) => media.placeholder),
-      ),
-    ).toBe(true);
+  it("keeps project evidence status honest", () => {
+    const discordBot = projects.find((project) => project.slug === "discord-bot");
+    const studyBuddy = projects.find((project) => project.slug === "study-buddy");
+
+    expect(discordBot?.evidenceReady).toBe(true);
+    expect(discordBot?.visibility).toBe("published");
+    expect(discordBot?.evidenceStatus).toBe("verified");
+    expect(discordBot?.category).toBe("app-development");
+    expect(discordBot?.media.every((media) => !media.placeholder && media.src)).toBe(true);
+    expect(studyBuddy?.evidenceReady).toBe(false);
+    expect(studyBuddy?.visibility).toBe("draft");
+    expect(studyBuddy?.evidenceStatus).toBe("blocked");
+    expect(studyBuddy?.media.some((media) => media.placeholder)).toBe(true);
     expect(certifications.every((certification) => !certification.url)).toBe(true);
   });
 });
@@ -36,7 +46,7 @@ describe("story configuration", () => {
   it("covers one continuous normalized timeline", () => {
     expect(STORY_SEGMENTS[0].start).toBe(0);
     expect(STORY_SEGMENTS.at(-1)?.end).toBe(1);
-    expect(STORY_HEIGHT_VH).toBe(1840);
+    expect(STORY_HEIGHT_VH).toBe(1700);
 
     STORY_SEGMENTS.forEach((segment, index) => {
       expect(segment.heightVh).toBeGreaterThan(0);

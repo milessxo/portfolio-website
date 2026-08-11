@@ -1,0 +1,9 @@
+▲ Next.js 16.2.10 (Turbopack)
+- Local:         http://localhost:3001
+- Network:       http://192.168.0.74:3001
+✓ Ready in 24.3s
+
+ GET / 200 in 3.2s (next.js: 1914ms, application-code: 1327ms)
+ HEAD / 200 in 294ms (next.js: 25ms, application-code: 269ms)
+ GET / 200 in 471ms (next.js: 35ms, application-code: 436ms)
+ GET / 200 in 315ms (next.js: 37ms, application-code: 278ms)

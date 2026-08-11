@@ -15,6 +15,7 @@ import {
   type ChapterName as StoryChapterName,
   type StorySegmentId,
 } from "@/experience/storyConfig";
+import { usePathname } from "next/navigation";
 
 export type ChapterName = StoryChapterName;
 
@@ -165,6 +166,7 @@ function detectWebgl() {
 }
 
 export function ScrollProgressProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const runtimeRef = useRef<ScrollRuntime>({ ...initialRuntime });
   const snapshotRef = useRef<ScrollSnapshot>(initialSnapshot);
   const metricsRef = useRef<StoryMetrics>({ top: 0, distance: 1 });
@@ -254,9 +256,19 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
       navigator.hardwareConcurrency <= 4 ||
       (deviceMemory !== undefined && deviceMemory <= 4);
     const webglAvailable = detectWebgl();
+    let observedStoryTrack: HTMLElement | null = null;
+    const resizeObserver = new ResizeObserver(() => {
+      updateMetrics();
+      requestScrollUpdate();
+    });
 
     const updateMetrics = () => {
       const storyTrack = document.querySelector<HTMLElement>("[data-story-track]");
+      if (storyTrack !== observedStoryTrack) {
+        if (observedStoryTrack) resizeObserver.unobserve(observedStoryTrack);
+        observedStoryTrack = storyTrack;
+        if (observedStoryTrack) resizeObserver.observe(observedStoryTrack);
+      }
       if (storyTrack && runtimeRef.current.desktopStory) {
         const rect = storyTrack.getBoundingClientRect();
         metricsRef.current = {
@@ -288,6 +300,7 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
         root.dataset.storySegment = position.segmentId;
         root.dataset.storyChapter = position.chapterId;
         root.dataset.storyProgress = progress.toFixed(4);
+        root.dataset.storyComplete = progress >= 0.999 ? "true" : "false";
       }
       document.documentElement.dataset.sceneSide =
         position.chapterId === "about" || position.chapterId === "projects"
@@ -395,12 +408,12 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
     updateMetrics();
     requestScrollUpdate();
 
-    const resizeObserver = new ResizeObserver(() => {
+    const mutationObserver = new MutationObserver(() => {
       updateMetrics();
       requestScrollUpdate();
     });
-    const storyTrack = document.querySelector<HTMLElement>("[data-story-track]");
-    if (storyTrack) resizeObserver.observe(storyTrack);
+    mutationObserver.observe(document.body, { childList: true, subtree: true });
+    updateMetrics();
 
     window.addEventListener("scroll", requestScrollUpdate, { passive: true });
     window.addEventListener("resize", updateCapabilities, { passive: true });
@@ -412,6 +425,7 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
 
     return () => {
       resizeObserver.disconnect();
+      mutationObserver.disconnect();
       window.removeEventListener("scroll", requestScrollUpdate);
       window.removeEventListener("resize", updateCapabilities);
       window.removeEventListener("pointermove", updatePointer);
@@ -426,7 +440,7 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
         window.cancelAnimationFrame(storyFrameRef.current);
       }
     };
-  }, [publishSnapshot]);
+  }, [pathname, publishSnapshot]);
 
   const snapshot = useSyncExternalStore(
     subscribe,

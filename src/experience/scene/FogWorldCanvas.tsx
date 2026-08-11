@@ -18,7 +18,7 @@ export function FogWorldCanvas() {
   return (
     <Canvas
       camera={{ position: [0, 0.8, 7.2], fov: 34, near: 0.1, far: 30 }}
-      dpr={snapshot.coarsePointer ? 1 : [1, 1.5]}
+      dpr={snapshot.coarsePointer ? 1 : [1, 1.25]}
       gl={{
         antialias: false,
         alpha: false,
