@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, type CSSProperties } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { certifications } from "@/content/certifications";
+import { ContactForm } from "@/components/ContactForm";
 import { profile } from "@/content/profile";
-import { projects } from "@/content/projects";
+import { workItems } from "@/content/projects";
 import { skillGroups } from "@/content/skills";
 import {
   STORY_SEGMENTS,
@@ -15,6 +16,7 @@ import {
   type ChapterName,
 } from "@/experience/storyConfig";
 import { useScrollProgress } from "./ScrollProgressProvider";
+import { StoryProjectLink } from "./StoryProjectLink";
 
 type PanelSide = "left" | "right";
 
@@ -36,7 +38,7 @@ const panelTimelines: Record<ChapterName, PanelTimeline> = {
     enterStart: 0,
     enterEnd: 0,
     exitStart: pointInSegment("hero-to-about", 0),
-    exitEnd: pointInSegment("hero-to-about", 0.05),
+    exitEnd: pointInSegment("hero-to-about", 0.34),
   },
   about: {
     side: "right",
@@ -73,32 +75,43 @@ function getPanelPresentation(progress: number, chapter: ChapterName) {
   const direction = timeline.side === "left" ? -1 : 1;
 
   if (chapter === "home" && progress <= timeline.exitStart) {
-    return { opacity: 1, shift: 0 };
+    return { opacity: 1, shift: 0, lift: 0 };
+  }
+
+  if (chapter === "home" && progress < timeline.exitEnd) {
+    const local = smoothstep(
+      rangeProgress(progress, timeline.exitStart, timeline.exitEnd),
+    );
+    return { opacity: 1, shift: 0, lift: -100 * local };
+  }
+
+  if (chapter === "home" && progress >= timeline.exitEnd) {
+    return { opacity: 0, shift: 0, lift: -100 };
   }
 
   if (progress < timeline.enterStart) {
-    return { opacity: 0, shift: direction * 12 };
+    return { opacity: 0, shift: direction * 12, lift: 0 };
   }
 
   if (progress < timeline.enterEnd) {
     const local = smoothstep(
       rangeProgress(progress, timeline.enterStart, timeline.enterEnd),
     );
-    return { opacity: local, shift: direction * 12 * (1 - local) };
+    return { opacity: local, shift: direction * 12 * (1 - local), lift: 0 };
   }
 
   if (progress <= timeline.exitStart) {
-    return { opacity: 1, shift: 0 };
+    return { opacity: 1, shift: 0, lift: 0 };
   }
 
   if (progress < timeline.exitEnd) {
     const local = smoothstep(
       rangeProgress(progress, timeline.exitStart, timeline.exitEnd),
     );
-    return { opacity: 1 - local, shift: direction * -12 * local };
+    return { opacity: 1 - local, shift: direction * -12 * local, lift: 0 };
   }
 
-  return { opacity: 0, shift: direction * -12 };
+  return { opacity: 0, shift: direction * -12, lift: 0 };
 }
 
 function usePanelMotion(chapter: ChapterName, enabled = true) {
@@ -123,10 +136,10 @@ function usePanelMotion(chapter: ChapterName, enabled = true) {
 
     const update = () => {
       const progress = runtimeRef.current.displayProgress;
-      const { opacity, shift } = getPanelPresentation(progress, chapter);
+      const { opacity, shift, lift } = getPanelPresentation(progress, chapter);
       surface.style.opacity = opacity.toFixed(4);
       surface.style.transform =
-        `translate3d(${shift.toFixed(3)}%, 0, 0)`;
+        `translate3d(${shift.toFixed(3)}%, ${lift.toFixed(3)}%, 0)`;
       surface.style.visibility = opacity <= 0.001 ? "hidden" : "visible";
       surface.style.pointerEvents = opacity >= 0.96 ? "auto" : "none";
       const inactive = opacity < 0.96;
@@ -180,7 +193,11 @@ function StoryPanel({
       aria-labelledby={labelledBy}
       data-scroll-chapter={chapter}
     >
-      <div ref={surfaceRef} className="story-panel__surface">
+      <div
+        ref={surfaceRef}
+        className="story-panel__surface"
+        tabIndex={chapter === "contact" ? 0 : undefined}
+      >
         <div className="story-panel__content">{children}</div>
       </div>
     </section>
@@ -188,17 +205,15 @@ function StoryPanel({
 }
 
 function WorkProjects() {
-  const firstRef = useRef<HTMLElement>(null);
-  const secondRef = useRef<HTMLElement>(null);
+  const projectRefs = useRef<Array<HTMLElement | null>>([]);
   const { snapshot, runtimeRef, subscribeFrame } = useScrollProgress();
 
   useEffect(() => {
-    const first = firstRef.current;
-    const second = secondRef.current;
-    if (!first || !second) return;
+    const projects = projectRefs.current.filter(Boolean) as HTMLElement[];
+    if (!projects.length) return;
 
     if (!snapshot.desktopStory) {
-      for (const item of [first, second]) {
+      for (const item of projects) {
         item.style.removeProperty("opacity");
         item.style.removeProperty("transform");
         item.style.removeProperty("visibility");
@@ -207,25 +222,41 @@ function WorkProjects() {
       return;
     }
 
-    const transition = STORY_SEGMENT_MAP["work-transition"];
+    const firstTransition = STORY_SEGMENT_MAP["work-transition"];
+    const secondTransition = STORY_SEGMENT_MAP["work-transition-two"];
     const update = () => {
-      const local = rangeProgress(
-        runtimeRef.current.displayProgress,
-        transition.start,
-        transition.end,
-      );
-      const firstExit = smoothstep(rangeProgress(local, 0.08, 0.46));
-      const secondEnter = smoothstep(rangeProgress(local, 0.54, 0.92));
+      const progress = runtimeRef.current.displayProgress;
+      const visibility = [0, 0, 0];
 
-      first.style.opacity = (1 - firstExit).toFixed(4);
-      first.style.transform = `translate3d(0, ${(-8 * firstExit).toFixed(3)}%, 0)`;
-      first.style.visibility = firstExit >= 0.999 ? "hidden" : "visible";
-      first.inert = firstExit > 0.04;
+      if (progress < firstTransition.start) {
+        visibility[0] = 1;
+      } else if (progress <= firstTransition.end) {
+        const local = smoothstep(
+          rangeProgress(progress, firstTransition.start, firstTransition.end),
+        );
+        visibility[0] = 1 - local;
+        visibility[1] = local;
+      } else if (progress < secondTransition.start) {
+        visibility[1] = 1;
+      } else if (progress <= secondTransition.end) {
+        const local = smoothstep(
+          rangeProgress(progress, secondTransition.start, secondTransition.end),
+        );
+        visibility[1] = 1 - local;
+        visibility[2] = local;
+      } else {
+        visibility[2] = 1;
+      }
 
-      second.style.opacity = secondEnter.toFixed(4);
-      second.style.transform = `translate3d(0, ${(8 * (1 - secondEnter)).toFixed(3)}%, 0)`;
-      second.style.visibility = secondEnter <= 0.001 ? "hidden" : "visible";
-      second.inert = secondEnter < 0.96;
+      projects.forEach((project, index) => {
+        const opacity = visibility[index] ?? 0;
+        const direction = index === 0 ? -1 : 1;
+        const shift = opacity >= 1 ? 0 : direction * 8 * (1 - opacity);
+        project.style.opacity = opacity.toFixed(4);
+        project.style.transform = `translate3d(0, ${shift.toFixed(3)}%, 0)`;
+        project.style.visibility = opacity <= 0.001 ? "hidden" : "visible";
+        project.inert = opacity < 0.96;
+      });
     };
 
     update();
@@ -234,10 +265,12 @@ function WorkProjects() {
 
   return (
     <div className="work-projects">
-      {projects.slice(0, 2).map((project, index) => (
+      {workItems.map((project, index) => (
         <article
-          ref={index === 0 ? firstRef : secondRef}
-          className="work-project"
+          ref={(node) => {
+            projectRefs.current[index] = node;
+          }}
+          className={`work-project${project.placeholder ? " work-project--placeholder" : ""}`}
           key={project.slug}
         >
           <div className="project-meta">
@@ -261,9 +294,15 @@ function WorkProjects() {
               <span key={technology}>{technology}</span>
             ))}
           </div>
-          <Link className="text-link" href={`/projects/${project.slug}`}>
+          {project.placeholder ? (
+            <p className="work-project__placeholder-note">
+              Reserved for a future case study.
+            </p>
+          ) : (
+          <StoryProjectLink className="text-link" slug={project.slug}>
             Read case study <span aria-hidden="true">→</span>
-          </Link>
+          </StoryProjectLink>
+          )}
         </article>
       ))}
     </div>
@@ -280,59 +319,58 @@ function MobileIntermission({ children }: { children: React.ReactNode }) {
 
 export function HomeContent() {
   const { snapshot } = useScrollProgress();
+  const [certificatesOpen, setCertificatesOpen] = useState(false);
+  const certificateDialogRef = useRef<HTMLDialogElement>(null);
+  const certificateTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const dialog = certificateDialogRef.current;
+    if (certificatesOpen && dialog && !dialog.open) dialog.showModal();
+  }, [certificatesOpen]);
+
   const storyClass = snapshot.desktopStory
     ? "home-story home-story--pinned"
     : "home-story home-story--flow";
 
   return (
     <div className={storyClass}>
-      <div className="story-hero-flow">
-        <StoryPanel
-          chapter="home"
-          id="home"
-          labelledBy="hero-title"
-          flow
-        >
-          <h1 id="hero-title">
-            <span>Aw Sheng</span>
-            <span>You.</span>
+      <div className="story-stage">
+        <StoryPanel chapter="home" id="home" labelledBy="hero-title">
+          <h1 id="hero-title" aria-label={profile.name}>
+            <span>Aw Sheng You.</span>
           </h1>
           <p className="hero-role">{profile.title}</p>
           <p className="hero-tagline">{profile.tagline}</p>
         </StoryPanel>
-      </div>
 
-      <div className="story-stage">
         <MobileIntermission>Curiosity becomes context.</MobileIntermission>
 
         <StoryPanel chapter="about" id="about" labelledBy="about-title">
           <SectionLabel number="01">About</SectionLabel>
-          <h2 id="about-title">A designer who likes making the final thing too.</h2>
-          <p className="lead">{profile.about}</p>
-          <div className="about-facts">
+          <div className="about-intro">
             <div>
-              <strong>Focus</strong>
-              <span>Design and development, together.</span>
+              <h2 id="about-title">A designer who likes making the final thing too.</h2>
+              <p className="lead">{profile.about}</p>
             </div>
-            <div>
-              <strong>Education</strong>
-              <span>{profile.education}</span>
+            <div className="about-intro__portrait">
+              <figure className="about-portrait">
+                <Image
+                  src="/images/profile/aw-sheng-you-portrait.jpg"
+                  alt="Portrait of Aw Sheng You"
+                  width={1365}
+                  height={2048}
+                  sizes="(max-width: 48rem) 8rem, 12rem"
+                />
+              </figure>
+              <button
+                ref={certificateTriggerRef}
+                className="about-certificates-trigger"
+                type="button"
+                onClick={() => setCertificatesOpen(true)}
+              >
+                View 4 verified certificates <span aria-hidden="true">↗</span>
+              </button>
             </div>
-            <div>
-              <strong>Interested in</strong>
-              <span>Websites, apps, and interactive experiences.</span>
-            </div>
-          </div>
-          <div className="credential-summary" aria-label="Credentials">
-            <p className="mini-heading">Selected credentials</p>
-            <ul>
-              {certifications.map((certification) => (
-                <li key={certification.title}>
-                  <span>{certification.title}</span>
-                  <small>{certification.issuer}</small>
-                </li>
-              ))}
-            </ul>
           </div>
         </StoryPanel>
 
@@ -380,7 +418,6 @@ export function HomeContent() {
           </h2>
           <p className="contact-copy">{profile.availability}</p>
           <div className="contact-panel">
-            <p>Best way to reach me</p>
             <a className="contact-email" href={`mailto:${profile.email}`}>
               {profile.email}
               <span aria-hidden="true">↗</span>
@@ -397,6 +434,7 @@ export function HomeContent() {
                 <span className="content-status">Resume link pending</span>
               )}
             </div>
+            <ContactForm />
           </div>
         </StoryPanel>
       </div>
@@ -411,6 +449,65 @@ export function HomeContent() {
           />
         ))}
       </div>
+
+      <dialog
+        ref={certificateDialogRef}
+        className="certificate-dialog"
+        aria-labelledby="certificate-dialog-title"
+        onClose={() => {
+          setCertificatesOpen(false);
+          window.requestAnimationFrame(() => certificateTriggerRef.current?.focus());
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) certificateDialogRef.current?.close();
+        }}
+      >
+        <div className="certificate-dialog__content">
+          <div className="certificate-dialog__header">
+            <div>
+              <p className="eyebrow">Selected credentials</p>
+              <h2 id="certificate-dialog-title">Four verified certificates.</h2>
+            </div>
+            <button className="certificate-dialog__close" type="button" onClick={() => certificateDialogRef.current?.close()}>
+              Close <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <ul className="credential-gallery">
+            {certifications.map((certification) => (
+              <li key={certification.title}>
+                {certification.thumbnail && certification.url ? (
+                  <a
+                    className="credential-gallery__thumbnail"
+                    href={certification.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Verify ${certification.title}`}
+                  >
+                    <Image
+                      src={certification.thumbnail}
+                      alt={`Thumbnail of ${certification.title} awarded to Aw Sheng You`}
+                      width={960}
+                      height={720}
+                      sizes="(max-width: 48rem) 100vw, 24rem"
+                    />
+                  </a>
+                ) : null}
+                <div className="credential-gallery__details">
+                  <a href={certification.url} target="_blank" rel="noreferrer">
+                    {certification.title}
+                  </a>
+                  <small>{certification.issuer}</small>
+                  {certification.pdfUrl ? (
+                    <a className="credential-gallery__pdf" href={certification.pdfUrl} target="_blank" rel="noreferrer">
+                      Open certificate PDF <span aria-hidden="true">↗</span>
+                    </a>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </dialog>
     </div>
   );
 }

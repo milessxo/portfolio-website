@@ -2,9 +2,14 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { progressAtSegmentPosition } from "@/experience/storyConfig";
+import {
+  CHAPTER_DESTINATIONS,
+  progressAtSegmentPosition,
+  type ChapterName,
+} from "@/experience/storyConfig";
 import { PixelThemeSwitch } from "./PixelThemeSwitch";
 import { useScrollProgress } from "./ScrollProgressProvider";
+import { consumeStoryReturnState } from "@/lib/storyNavigation";
 
 const focusableSelector =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -12,11 +17,30 @@ const focusableSelector =
 type OpeningPhase = "loading" | "intro";
 
 // The landing experience is intentionally split into two authored beats:
-// five seconds of loading, then a six-second scene reveal. The controls take
-// 550ms to fade, so readiness begins at 5.45s and completes at 6s.
+// three seconds of loading, then a six-second scene reveal. The controls take
+// 550ms to fade, so readiness begins at 5.45s into the intro and completes at 6s.
 const MINIMUM_LOADING_TIME = 3000;
 const INTRO_SEQUENCE_TIME = 5450;
 const DEPARTURE_DURATION = 900;
+const chapterNames: readonly ChapterName[] = [
+  "home",
+  "about",
+  "skills",
+  "projects",
+  "contact",
+];
+
+function getRequestedChapter() {
+  const searchChapter = new URLSearchParams(window.location.search).get("story");
+  return chapterNames.includes(searchChapter as ChapterName)
+    ? (searchChapter as ChapterName)
+    : null;
+}
+
+function notifyStoryScroll() {
+  window.dispatchEvent(new Event("scroll"));
+  window.requestAnimationFrame(() => window.dispatchEvent(new Event("scroll")));
+}
 
 export function OpeningSequence() {
   const { snapshot, scrollToProgress, setOpeningMode } = useScrollProgress();
@@ -30,6 +54,13 @@ export function OpeningSequence() {
   const dismissedRef = useRef(false);
   const departingRef = useRef(false);
   const departurePixelsRef = useRef(0);
+  const restoreMainFocusRef = useRef(false);
+  // Effects mount twice in development Strict Mode. Keep the result for this
+  // component lifetime so the second pass cannot consume an already-read
+  // return state and incorrectly initialise the blocking opening overlay.
+  const returnStateRef = useRef<ReturnType<typeof consumeStoryReturnState> | undefined>(
+    undefined,
+  );
 
   const backgroundElements = useCallback(
     () =>
@@ -37,6 +68,8 @@ export function OpeningSequence() {
         document.querySelector<HTMLElement>("#main-content"),
         document.querySelector<HTMLElement>("footer"),
         document.querySelector<HTMLElement>(".floating-theme-switch"),
+        document.querySelector<HTMLElement>(".skip-link"),
+        document.querySelector<HTMLElement>(".floating-menu-trigger"),
       ].filter(Boolean) as HTMLElement[],
     [],
   );
@@ -53,14 +86,9 @@ export function OpeningSequence() {
     (focusMain = false) => {
       if (dismissedRef.current) return;
       dismissedRef.current = true;
+      restoreMainFocusRef.current = focusMain;
       releaseBackground();
       setVisible(false);
-
-      if (focusMain) {
-        window.requestAnimationFrame(() => {
-          document.querySelector<HTMLElement>("#main-content")?.focus();
-        });
-      }
     },
     [releaseBackground],
   );
@@ -69,11 +97,18 @@ export function OpeningSequence() {
     setOpeningMode("story");
     dismiss(true);
     window.requestAnimationFrame(() => {
+      const chapter = getRequestedChapter();
       if (snapshot.desktopStory) {
-        scrollToProgress(progressAtSegmentPosition("intro-to-hero", 1));
+        scrollToProgress(
+          chapter ? CHAPTER_DESTINATIONS[chapter] : progressAtSegmentPosition("intro-to-hero", 1),
+        );
       } else {
         window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+        if (chapter && chapter !== "home") {
+          document.getElementById(chapter)?.scrollIntoView({ block: "start" });
+        }
       }
+      notifyStoryScroll();
     });
   }, [dismiss, scrollToProgress, setOpeningMode, snapshot.desktopStory]);
 
@@ -88,6 +123,32 @@ export function OpeningSequence() {
   );
 
   useEffect(() => {
+    if (returnStateRef.current === undefined) {
+      returnStateRef.current = consumeStoryReturnState();
+    }
+    const returnState = returnStateRef.current;
+    if (returnState) {
+      setOpeningMode("story");
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          if (returnState.scrollY > 0) {
+            window.scrollTo({ top: returnState.scrollY, left: 0, behavior: "auto" });
+          } else {
+            scrollToProgress(returnState.progress);
+          }
+          notifyStoryScroll();
+          // Keep the opening layer in place until the saved point is applied;
+          // otherwise the Hero flashes before the returned chapter appears.
+          window.requestAnimationFrame(() => {
+            dismissedRef.current = true;
+            releaseBackground();
+            setVisible(false);
+          });
+        });
+      });
+      return;
+    }
+
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     setOpeningMode("loading");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -111,7 +172,7 @@ export function OpeningSequence() {
         previousFocusRef.current?.focus();
       }
     };
-  }, [backgroundElements, setOpeningMode]);
+  }, [backgroundElements, releaseBackground, scrollToProgress, setOpeningMode]);
 
   useEffect(() => {
     if (!visible || phase !== "loading") return;
@@ -145,24 +206,47 @@ export function OpeningSequence() {
         return;
       }
 
-      dismiss(false);
+      dismiss(true);
       setOpeningMode("story");
       window.requestAnimationFrame(() => {
-        const distance = snapshot.desktopStory
-          ? departurePixelsRef.current
-          : Math.sign(departurePixelsRef.current || 1) * 24;
-        window.scrollBy({ top: distance, left: 0, behavior: "auto" });
+        const chapter = getRequestedChapter();
+        if (snapshot.desktopStory) {
+          scrollToProgress(
+            chapter ? CHAPTER_DESTINATIONS[chapter] : progressAtSegmentPosition("intro-to-hero", 1),
+          );
+        } else {
+          if (chapter && chapter !== "home") {
+            document.getElementById(chapter)?.scrollIntoView({ block: "start" });
+          } else {
+            const distance = Math.sign(departurePixelsRef.current || 1) * 24;
+            window.scrollBy({ top: distance, left: 0, behavior: "auto" });
+          }
+        }
+        notifyStoryScroll();
       });
     };
 
     frame = window.requestAnimationFrame(updateDeparture);
     return () => window.cancelAnimationFrame(frame);
-  }, [departing, dismiss, setOpeningMode, snapshot.desktopStory, visible]);
+  }, [departing, dismiss, scrollToProgress, setOpeningMode, snapshot.desktopStory, visible]);
 
   useEffect(() => {
     if (!visible) return;
     window.requestAnimationFrame(() => openingRef.current?.focus());
   }, [phase, visible]);
+
+  useEffect(() => {
+    if (visible || !restoreMainFocusRef.current) return;
+    restoreMainFocusRef.current = false;
+    const timeout = window.setTimeout(() => {
+      const main = document.querySelector<HTMLElement>("#main-content");
+      if (!main) return;
+      main.inert = false;
+      main.removeAttribute("aria-hidden");
+      main.focus({ preventScroll: true });
+    }, 350);
+    return () => window.clearTimeout(timeout);
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -208,6 +292,12 @@ export function OpeningSequence() {
       }
 
       if (event.key === "Escape") {
+        event.preventDefault();
+        skipIntro();
+        return;
+      }
+
+      if (event.key === "Enter") {
         event.preventDefault();
         skipIntro();
         return;
@@ -286,15 +376,24 @@ export function OpeningSequence() {
                   exit={{ opacity: 0 }}
                   transition={{ duration: snapshot.reducedMotion ? 0.08 : 0.42 }}
                 >
-                  <div className="ball-loader" aria-hidden="true">
-                    <span className="ball-loader__ball" />
+                  <div
+                    className="opening-loader__gate"
+                    onAnimationEnd={(event) => {
+                      if (event.animationName === "opening-loader-gate") {
+                        setPhase("intro");
+                      }
+                    }}
+                  >
+                    <div className="ball-loader" aria-hidden="true">
+                      <span className="ball-loader__ball" />
+                    </div>
+                    <span id="opening-title" className="sr-only">
+                      Loading portfolio
+                    </span>
+                    <span id="opening-description" className="sr-only">
+                      Preparing the interactive portfolio experience.
+                    </span>
                   </div>
-                  <span id="opening-title" className="sr-only">
-                    Loading portfolio
-                  </span>
-                  <span id="opening-description" className="sr-only">
-                    Preparing the interactive portfolio experience.
-                  </span>
                 </motion.div>
               ) : (
                 <motion.div key="intro" className="opening-stage">

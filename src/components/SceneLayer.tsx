@@ -36,6 +36,7 @@ export function SceneLayer() {
   const { snapshot, setSceneStatus } = useScrollProgress();
   const canRender =
     snapshot.capabilitiesResolved &&
+    snapshot.desktopStory &&
     snapshot.webglAvailable &&
     !snapshot.reducedMotion &&
     !snapshot.lowCapability;

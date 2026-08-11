@@ -1,0 +1,23 @@
+
+> aw-sheng-you-portfolio@0.1.0 dev
+> next dev -p 3001
+
+▲ Next.js 16.2.10 (Turbopack)
+- Local:         http://localhost:3001
+- Network:       http://192.168.0.73:3001
+✓ Ready in 6.8s
+
+ GET / 200 in 29.8s (next.js: 4.2s, application-code: 25.7s)
+ GET / 200 in 29.7s (next.js: 5.7s, application-code: 24.1s)
+ GET / 200 in 29.7s (next.js: 6.1s, application-code: 23.6s)
+ GET / 200 in 29.7s (next.js: 6.6s, application-code: 23.0s)
+ GET / 200 in 14.5s (next.js: 2.5s, application-code: 12.0s)
+ GET / 200 in 14.5s (next.js: 3.7s, application-code: 10.9s)
+ GET / 200 in 10.4s (next.js: 634ms, application-code: 9.8s)
+ GET / 200 in 1498ms (next.js: 484ms, application-code: 1014ms)
+ GET / 200 in 15.9s (next.js: 6.3s, application-code: 9.6s)
+ GET / 200 in 16.1s (next.js: 1404ms, application-code: 14.7s)
+ GET / 200 in 3.3s (next.js: 383ms, application-code: 2.9s)
+ GET / 200 in 3.2s (next.js: 64ms, application-code: 3.2s)
+ GET / 200 in 3.4s (next.js: 117ms, application-code: 3.3s)
+ GET / 200 in 2.7s (next.js: 101ms, application-code: 2.6s)

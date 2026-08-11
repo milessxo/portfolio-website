@@ -32,11 +32,12 @@ const aboutAt = STORY_SEGMENT_MAP["hero-to-about"].end;
 const skillsAt = STORY_SEGMENT_MAP["about-to-skills"].end;
 const workAt = STORY_SEGMENT_MAP["skills-to-work"].end;
 const secondProjectAt = STORY_SEGMENT_MAP["work-transition"].end;
+const thirdProjectAt = STORY_SEGMENT_MAP["work-transition-two"].end;
 const contactAt = STORY_SEGMENT_MAP["work-to-contact"].end;
 
-// Camera distance only decreases as the story advances. The root and camera
-// positions form one continuous rail: the object travels through the viewport
-// while the camera changes azimuth, elevation, and look-at depth.
+// This is one continuous scene rail. These are waypoints in one scrubbed
+// animation, not section triggers: every scroll position between them is
+// interpolated, while FogWorld damps the rendered transform each frame.
 const keyframes: readonly SceneKeyframe[] = [
   {
     at: 0,
@@ -61,7 +62,7 @@ const keyframes: readonly SceneKeyframe[] = [
   },
   {
     at: heroAt,
-    rootX: 0.05,
+    rootX: 0.95,
     rootY: -0.02,
     rootRotationY: 0.28,
     rootScale: 1.02,
@@ -82,15 +83,15 @@ const keyframes: readonly SceneKeyframe[] = [
   },
   {
     at: aboutAt,
-    rootX: -1.15,
-    rootY: 0.6,
+    rootX: -1.8,
+    rootY: 0.95,
     rootRotationY: 1.02,
-    rootScale: 0.78,
+    rootScale: 0.42,
     cameraX: -1.02,
     cameraY: 0.58,
     cameraZ: 5,
     targetX: -0.25,
-    targetY: 0.58,
+    targetY: 0.38,
     targetZ: -0.1,
     foundationFold: -0.22,
     foundationSpread: 0.45,
@@ -103,7 +104,7 @@ const keyframes: readonly SceneKeyframe[] = [
   },
   {
     at: skillsAt,
-    rootX: 1.1,
+    rootX: 1.6,
     rootY: -0.02,
     rootRotationY: -1.22,
     rootScale: 1.01,
@@ -124,10 +125,10 @@ const keyframes: readonly SceneKeyframe[] = [
   },
   {
     at: workAt,
-    rootX: -1.5,
-    rootY: -0.45,
+    rootX: -2.4,
+    rootY: -0.9,
     rootRotationY: 0.76,
-    rootScale: 0.82,
+    rootScale: 0.68,
     cameraX: 1.34,
     cameraY: 0.78,
     cameraZ: 4.25,
@@ -145,10 +146,10 @@ const keyframes: readonly SceneKeyframe[] = [
   },
   {
     at: secondProjectAt,
-    rootX: -0.95,
+    rootX: -2.05,
     rootY: 0.16,
     rootRotationY: -1.08,
-    rootScale: 0.8,
+    rootScale: 0.68,
     cameraX: -0.55,
     cameraY: 0.3,
     cameraZ: 3.95,
@@ -165,14 +166,35 @@ const keyframes: readonly SceneKeyframe[] = [
     threadAmount: 1,
   },
   {
+    at: thirdProjectAt,
+    rootX: -1.95,
+    rootY: -0.08,
+    rootRotationY: 1.58,
+    rootScale: 0.71,
+    cameraX: 1.12,
+    cameraY: -0.18,
+    cameraZ: 3.55,
+    targetX: 0.12,
+    targetY: 0.4,
+    targetZ: 0.18,
+    foundationFold: Math.PI * 0.5,
+    foundationSpread: 0.24,
+    dualSpread: 0.35,
+    nodeSpread: 0.3,
+    frameAmount: 1,
+    projectFocus: 0.72,
+    gatewayAmount: 0.1,
+    threadAmount: 1,
+  },
+  {
     at: contactAt,
-    rootX: 0,
+    rootX: 1.5,
     rootY: 0.02,
     rootRotationY: 0.34,
     rootScale: 1,
     cameraX: 0.12,
     cameraY: 0.12,
-    cameraZ: 3.7,
+    cameraZ: 3.45,
     targetX: 0,
     targetY: 0.68,
     targetZ: -0.3,
@@ -187,7 +209,7 @@ const keyframes: readonly SceneKeyframe[] = [
   },
   {
     at: 1,
-    rootX: 0,
+    rootX: 1.5,
     rootY: 0.02,
     rootRotationY: 0.34,
     rootScale: 1,
@@ -235,10 +257,7 @@ export function createMutableSceneState(): MutableSceneState {
   return state;
 }
 
-export function writeSceneState(
-  progress: number,
-  output: MutableSceneState,
-) {
+export function writeSceneState(progress: number, output: MutableSceneState) {
   const normalized = clamp01(progress);
   let rightIndex = keyframes.findIndex((keyframe) => normalized <= keyframe.at);
   if (rightIndex <= 0) rightIndex = 1;
