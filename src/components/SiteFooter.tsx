@@ -1,17 +1,32 @@
-import { profile } from "@/content/profile";
+import Image from "next/image";
+import { StoryChapterLink } from "./StoryChapterLink";
+import { StoryReturnLink } from "./StoryReturnLink";
 
-export function SiteFooter() {
+export function SiteFooter({ returnToStory = false }: { returnToStory?: boolean }) {
+  const FooterStoryLink = returnToStory ? StoryReturnLink : StoryChapterLink;
+
   return (
     <footer>
-      <p><strong>ASY</strong> &copy; {new Date().getFullYear()}</p>
+      <div>
+        <div className="footer-brand">
+          <FooterStoryLink chapter="home" aria-label="Return to the portfolio home">
+            <Image
+              src="/asy-logo.svg"
+              width={36}
+              height={36}
+              alt="ASY"
+              className="footer-brand__logo"
+            />
+          </FooterStoryLink>
+          <span>© {new Date().getFullYear()}</span>
+        </div>
+        <p className="footer-note">Built around design, development, and curiosity.</p>
+      </div>
       <nav aria-label="Footer navigation">
-        <a href="#home">Top</a>
-        <a href="#projects">Projects</a>
-        <a href={`mailto:${profile.email}`}>Contact</a>
+        <FooterStoryLink chapter="home">Top</FooterStoryLink>
+        <FooterStoryLink chapter="projects">Work</FooterStoryLink>
+        <FooterStoryLink chapter="contact">Contact</FooterStoryLink>
       </nav>
-      <p className="asset-note">
-        Temporary fan-art mascot. No affiliation implied.
-      </p>
     </footer>
   );
 }
