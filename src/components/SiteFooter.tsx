@@ -1,6 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
-import { profile } from "@/content/profile";
 import { StoryChapterLink } from "./StoryChapterLink";
 import { StoryReturnLink } from "./StoryReturnLink";
 

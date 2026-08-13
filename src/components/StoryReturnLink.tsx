@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   CHAPTER_DESTINATIONS,
   type ChapterName,
@@ -26,7 +27,7 @@ export function StoryReturnLink({
   const router = useRouter();
 
   return (
-    <a
+    <Link
       className={className}
       href="/"
       aria-label={ariaLabel}
@@ -53,6 +54,6 @@ export function StoryReturnLink({
       }}
     >
       {children}
-    </a>
+    </Link>
   );
 }

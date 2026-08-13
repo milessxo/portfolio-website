@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -7,6 +6,7 @@ import { PixelThemeSwitch } from "@/components/PixelThemeSwitch";
 import { JsonLd } from "@/components/JsonLd";
 import { StoryReturnLink } from "@/components/StoryReturnLink";
 import { StoryBackLink } from "@/components/StoryBackLink";
+import { ProjectMediaCarousel } from "@/components/ProjectMediaCarousel";
 import { absoluteUrl } from "@/lib/site";
 import { getPublishedProject, publishedProjects } from "@/content/projects";
 
@@ -70,53 +70,20 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
     ...(project.reflection ? [["Reflection", <p key="reflection">{project.reflection}</p>] as const] : []),
   ] as const;
   const evidenceMedia = project.media.filter((media) => media.src);
-  const heroMedia = project.media[0];
-  const hasPortraitHero =
-    Boolean(heroMedia?.width && heroMedia?.height) &&
-    (heroMedia?.height ?? 0) > (heroMedia?.width ?? 0);
-
   return (
     <>
       <JsonLd data={projectStructuredData} />
       <PixelThemeSwitch className="floating-theme-switch" />
       <main id="main-content" className="case-study">
+        <div className="case-study__intro">
         <header className="case-hero">
           <StoryBackLink className="text-link">← Back</StoryBackLink>
           <p>{project.type}{project.year ? ` / ${project.year}` : ""}</p>
           <h1>{project.name}</h1>
           <p className="case-summary">{project.summary}</p>
-          <div className={`case-preview${hasPortraitHero ? " case-preview--portrait" : ""}`}>
-            {project.media[0].src ? (
-              <Image
-                className="case-preview__image"
-                src={project.media[0].src}
-                width={project.media[0].width ?? 1200}
-                height={project.media[0].height ?? 700}
-                alt={project.media[0].alt}
-                sizes="(max-width: 48rem) 100vw, 68rem"
-                priority
-              />
-            ) : null}
-            <span>{project.evidenceReady ? "Verified project evidence" : "Evidence status"}</span>
-            <strong>{project.media[0].caption}</strong>
-          </div>
         </header>
-        {evidenceMedia.length > 0 ? (
-          <section className="case-media-grid" aria-label={`${project.name} evidence gallery`}>
-            {evidenceMedia.slice(1).map((media) => (
-              <figure className="case-media" key={media.src}>
-                <Image
-                  src={media.src!}
-                  width={media.width ?? 1200}
-                  height={media.height ?? 700}
-                  alt={media.alt}
-                  sizes="(max-width: 48rem) 100vw, 32rem"
-                />
-                <figcaption>{media.caption}</figcaption>
-              </figure>
-            ))}
-          </section>
-        ) : null}
+          <ProjectMediaCarousel projectName={project.name} media={evidenceMedia} />
+        </div>
         {sections.map(([title, content], index) => (
           <section className="case-section" key={title}>
             <p>0{index + 1}</p>

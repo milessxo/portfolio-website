@@ -29,20 +29,20 @@ export type StorySegment = StorySegmentDefinition & {
 };
 
 const definitions: readonly StorySegmentDefinition[] = [
-  { id: "intro-to-hero", heightVh: 220, chapter: "home", label: "Forming the introduction" },
-  { id: "hero-hold", heightVh: 110, chapter: "home", label: "Introduction" },
-  { id: "hero-to-about", heightVh: 180, chapter: "about", label: "From curiosity to context" },
-  { id: "about-hold", heightVh: 160, chapter: "about", label: "About" },
-  { id: "about-to-skills", heightVh: 180, chapter: "skills", label: "From context to systems" },
-  { id: "skills-hold", heightVh: 150, chapter: "skills", label: "Toolkit" },
-  { id: "skills-to-work", heightVh: 160, chapter: "projects", label: "From systems to evidence" },
-  { id: "work-discord", heightVh: 140, chapter: "projects", label: "Discord Bot project" },
-  { id: "work-transition", heightVh: 125, chapter: "projects", label: "Changing project focus" },
-  { id: "work-rp-oss-job-board", heightVh: 140, chapter: "projects", label: "RP OSS Job Board project" },
-  { id: "work-transition-two", heightVh: 125, chapter: "projects", label: "Changing project focus again" },
-  { id: "work-re-pause", heightVh: 140, chapter: "projects", label: "Re:Pause design project" },
-  { id: "work-to-contact", heightVh: 180, chapter: "contact", label: "From evidence to conversation" },
-  { id: "contact-hold", heightVh: 120, chapter: "contact", label: "Contact" },
+  { id: "intro-to-hero", heightVh: 75, chapter: "home", label: "Forming the introduction" },
+  { id: "hero-hold", heightVh: 50, chapter: "home", label: "Introduction" },
+  { id: "hero-to-about", heightVh: 65, chapter: "about", label: "From curiosity to context" },
+  { id: "about-hold", heightVh: 65, chapter: "about", label: "About" },
+  { id: "about-to-skills", heightVh: 65, chapter: "skills", label: "From context to systems" },
+  { id: "skills-hold", heightVh: 60, chapter: "skills", label: "Toolkit" },
+  { id: "skills-to-work", heightVh: 65, chapter: "projects", label: "From systems to evidence" },
+  { id: "work-discord", heightVh: 60, chapter: "projects", label: "Discord Bot project" },
+  { id: "work-transition", heightVh: 45, chapter: "projects", label: "Changing project focus" },
+  { id: "work-rp-oss-job-board", heightVh: 60, chapter: "projects", label: "RP OSS Job Board project" },
+  { id: "work-transition-two", heightVh: 45, chapter: "projects", label: "Changing project focus again" },
+  { id: "work-re-pause", heightVh: 60, chapter: "projects", label: "Re:Pause design project" },
+  { id: "work-to-contact", heightVh: 65, chapter: "contact", label: "From evidence to conversation" },
+  { id: "contact-hold", heightVh: 50, chapter: "contact", label: "Contact" },
 ] as const;
 
 export const STORY_HEIGHT_VH = definitions.reduce(

@@ -317,8 +317,8 @@ export function ScrollProgressProvider({ children }: { children: ReactNode }) {
       const speed = runtime.reducedMotion
         ? Number.POSITIVE_INFINITY
         : runtime.coarsePointer
-          ? 6
-          : 2.4;
+          ? 9
+          : 7;
       const response = runtime.reducedMotion
         ? 1
         : 1 - Math.exp(-speed * delta);

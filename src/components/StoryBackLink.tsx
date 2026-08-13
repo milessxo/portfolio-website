@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { CHAPTER_DESTINATIONS } from "@/experience/storyConfig";
 import { getStoryReturnState, saveStoryReturnState } from "@/lib/storyNavigation";
 
@@ -43,7 +44,7 @@ export function StoryBackLink({ children, className }: StoryBackLinkProps) {
   }, []);
 
   return (
-    <a
+    <Link
       className={className}
       href="/"
       onClick={(event) => {
@@ -62,6 +63,6 @@ export function StoryBackLink({ children, className }: StoryBackLinkProps) {
       }}
     >
       {children}
-    </a>
+    </Link>
   );
 }

@@ -89,6 +89,9 @@ export function FloatingChapterMenu() {
 
   return (
     <>
+      <div className="floating-brand" aria-label="Aw Sheng You">
+        <Image src="/asy-logo.svg" width={56} height={56} alt="ASY" priority />
+      </div>
       <button
         ref={triggerRef}
         className="floating-menu-trigger"
@@ -98,7 +101,12 @@ export function FloatingChapterMenu() {
         aria-controls="portfolio-navigation"
         onClick={() => setOpen((current) => !current)}
       >
-        <Image src="/asy-logo.svg" width={34} height={34} alt="" priority />
+        <span className="floating-menu-trigger__lines" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+        <span className="sr-only">{open ? "Close portfolio navigation" : "Open portfolio navigation"}</span>
       </button>
 
       {open ? (
